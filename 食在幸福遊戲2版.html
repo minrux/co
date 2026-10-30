@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>《食在幸福》線上闖關冒險</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 FontAwesome 圖示 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    .btn-3d {
+      border-bottom-width: 4px;
+      transition: all 0.1s ease;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(4px);
+      border-bottom-width: 0px;
+    }
+    @keyframes float-slow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-10px) rotate(5deg); }
+    }
+    .float-item {
+      animation: float-slow 4s ease-in-out infinite;
+    }
+    .float-item-reverse {
+      animation: float-slow 5s ease-in-out infinite reverse;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-amber-50/30 text-slate-800 min-h-screen flex flex-col justify-between">
+
+  <script>
+    const state = {
+      soundEnabled: true,
+      student: null, // { classId, seatNo }
+      currentScreen: 'HOME',
+      unlockedStages: [true, false, false, false],
+      completedStages: [false, false, false, false],
+      gameScore: 0,
+      totalTimeSpent: 0,
+      timerInterval: null,
+      leaderboard: [],
+      wrongStats: {
+        'L1_Q1': 0, 'L1_Q2': 0,
+        'L2_M1': 0, 'L2_B1': 0,
+        'L3_Q1': 0, 'L3_Q2': 0,
+        'L4_Q1': 0, 'L4_Q2': 0, 'L4_Q3': 0
+      },
+      googleSheetUrl: '',
+      stageTemp: {}
+    };
+
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+        
+        if (type === 'click') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(450, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 0.08);
+          gain.gain.setValueAtTime(0.1, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.1);
+        } else if (type === 'correct') {
+          [523.25, 659.25, 783.99].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.07);
+            gain.gain.setValueAtTime(0.12, ctx.currentTime + idx * 0.07);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + idx * 0.07 + 0.2);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + idx * 0.07);
+            osc.stop(ctx.currentTime + idx * 0.07 + 0.2);
+          });
+        } else if (type === 'wrong') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, ctx.currentTime);
+          osc.frequency.linearRampToValueAtTime(110, ctx.currentTime + 0.25);
+          gain.gain.setValueAtTime(0.12, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.28);
+        } else if (type === 'win') {
+          const notes = [523.25, 659.25, 783.99, 1046.50];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.1);
+            gain.gain.setValueAtTime(0.15, ctx.currentTime + idx * 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + idx * 0.1 + 0.35);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + idx * 0.1);
+            osc.stop(ctx.currentTime + idx * 0.1 + 0.35);
+          });
+        }
+      } catch (e) {
+        console.log('Audio error:', e);
+      }
+    }
+  </script>
+
+  <!-- 彈跳提示框 -->
+  <div id="custom-modal" class="fixed inset-0 bg-slate-900/60 z-[9999] flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-[32px] border-4 border-slate-800 p-6 max-w-sm w-full shadow-2xl transform scale-95 transition-all text-center">
+      <div id="modal-icon" class="text-5xl mb-4">📢</div>
+      <h4 id="modal-title" class="text-xl font-black text-slate-800 mb-2">溫馨提醒</h4>
+      <p id="modal-text" class="text-slate-600 font-bold mb-6 leading-relaxed">這是提示訊息內容喔！</p>
+      
+      <div class="flex justify-center gap-3" id="modal-btn-container"></div>
+    </div>
+  </div>
+
+  <script>
+    function showAlert(title, message, icon = '💡') {
+      playSound('click');
+      const modal = document.getElementById('custom-modal');
+      document.getElementById('modal-icon').innerText = icon;
+      document.getElementById('modal-title').innerText = title;
+      document.getElementById('modal-text').innerText = message;
+      
+      const btnContainer = document.getElementById('modal-btn-container');
+      btnContainer.innerHTML = `
+        <button onclick="closeModal()" class="bg-orange-500 hover:bg-orange-600 border-orange-700 text-white font-black px-6 py-2 rounded-2xl border-b-4 btn-3d shadow-md">
+          我知道了！
+        </button>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function showConfirm(title, message, onYes, onNo = null, icon = '❓') {
+      playSound('click');
+      const modal = document.getElementById('custom-modal');
+      document.getElementById('modal-icon').innerText = icon;
+      document.getElementById('modal-title').innerText = title;
+      document.getElementById('modal-text').innerText = message;
+      
+      window.modalYesCallback = () => {
+        closeModal();
+        if (onYes) onYes();
+      };
+      
+      window.modalNoCallback = () => {
+        closeModal();
+        if (onNo) onNo();
+      };
+
+      const btnContainer = document.getElementById('modal-btn-container');
+      btnContainer.innerHTML = `
+        <button onclick="window.modalNoCallback()" class="bg-slate-300 hover:bg-slate-400 border-slate-500 text-slate-700 font-black px-5 py-2 rounded-2xl border-b-4 btn-3d shadow-md">
+          取消
+        </button>
+        <button onclick="window.modalYesCallback()" class="bg-red-500 hover:bg-red-600 border-red-700 text-white font-black px-5 py-2 rounded-2xl border-b-4 btn-3d shadow-md">
+          確定
+        </button>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      playSound('click');
+      document.getElementById('custom-modal').classList.add('hidden');
+    }
+  </script>
+
+  <header class="bg-white border-b-4 border-slate-100 px-4 py-3 sticky top-0 z-50 shadow-sm flex justify-between items-center">
+    <div class="flex items-center gap-2 cursor-pointer" onclick="goScreen('HOME')">
+      <span class="text-2xl float-item">🍎</span>
+      <h1 class="text-lg sm:text-2xl font-black tracking-tight text-slate-900">
+        《食在幸福》<span class="text-orange-500">線上闖關冒險</span>
+      </h1>
+    </div>
+    
+    <div class="flex items-center gap-3">
+      <button 
+        onclick="toggleSound()"
+        id="sound-btn"
+        class="p-2 hover:bg-slate-100 rounded-full text-orange-500 transition-colors"
+        title="音效切換"
+      >
+        <i class="fas fa-volume-up text-xl"></i>
+      </button>
+
+      <button
+        onclick="goScreen('TEACHER')"
+        class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border-2 border-slate-200 hover:border-slate-400 transition-all font-black text-xs sm:text-sm text-slate-600 bg-white"
+      >
+        <i class="fas fa-cog"></i>
+        <span>教師後台</span>
+      </button>
+
+      <button
+        id="reset-btn"
+        onclick="requestReset()"
+        class="hidden text-xs sm:text-sm font-black text-red-500 bg-red-50 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-100 transition-colors"
+      >
+        重置
+      </button>
+    </div>
+  </header>
+
+  <script>
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const soundBtn = document.getElementById('sound-btn');
+      if (state.soundEnabled) {
+        soundBtn.innerHTML = '<i class="fas fa-volume-up text-xl"></i>';
+        playSound('click');
+      } else {
+        soundBtn.innerHTML = '<i class="fas fa-volume-mute text-xl"></i>';
+      }
+    }
+
+    function clearStudentSession() {
+      state.student = null;
+      state.unlockedStages = [true, false, false, false];
+      state.completedStages = [false, false, false, false];
+      state.gameScore = 0;
+      state.totalTimeSpent = 0;
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+      localStorage.removeItem('happy_food_student');
+      localStorage.removeItem('happy_food_unlocked');
+      localStorage.removeItem('happy_food_completed');
+      localStorage.removeItem('happy_food_score');
+      localStorage.removeItem('happy_food_timespent');
+      document.getElementById('reset-btn').classList.add('hidden');
+      
+      const classInput = document.getElementById('login-class');
+      const seatInput = document.getElementById('login-seat');
+      if (classInput) classInput.value = '';
+      if (seatInput) seatInput.value = '';
+
+      // 重啟計時排程
+      startGlobalTimer();
+    }
+
+    function requestReset() {
+      showConfirm('重置關卡', '確定要登出並重置目前的挑戰嗎？所有的累積進度和得分都將被清空喔！', () => {
+        clearStudentSession();
+        goScreen('HOME');
+      });
+    }
+
+    // 下一位挑戰者功能
+    function nextStudent() {
+      clearStudentSession();
+      goScreen('HOME');
+      showAlert('歡迎下一位！', '請下一位冒險家輸入班級與座號開始闖關！', '👋');
+    }
+  </script>
+
+  <!-- 學生首頁 (HOME) -->
+  <div id="screen-HOME" class="screen-container max-w-4xl mx-auto px-4 py-8 sm:py-12 w-full">
+    <div class="bg-white rounded-[40px] shadow-xl border-4 border-amber-400 p-6 sm:p-12 relative overflow-hidden text-center">
+      <div class="absolute -top-10 -left-10 text-9xl opacity-5 select-none float-item">🥗</div>
+      <div class="absolute -bottom-10 -right-10 text-9xl opacity-5 select-none float-item-reverse">🥕</div>
+
+      <div class="inline-block bg-yellow-100 text-yellow-800 text-xs sm:text-sm font-black px-4 py-1.5 rounded-full mb-4 uppercase tracking-widest">
+        ✨ 幸福王國飲食冒險戰 ✨
+      </div>
+      
+      <h2 class="text-3xl sm:text-5xl font-black text-slate-900 leading-tight mb-6">
+        拯救幸福王國的<br />
+        <span class="text-orange-500 underline decoration-yellow-400 decoration-8">食物能量水晶</span>！
+      </h2>
+
+      <p class="text-slate-600 text-sm sm:text-base font-bold leading-relaxed max-w-xl mx-auto mb-8">
+        怪獸「浪費王」把幸福能量書與水晶藏起來了，王國的大家都生病了。
+        只有完成 4 大關卡的小小冒險家，才能奪回水晶，守護大家的餐桌幸福！
+      </p>
+
+      <!-- 登入表單（已移除姓名輸入） -->
+      <div class="max-w-md mx-auto bg-slate-50 border-2 border-slate-200/80 rounded-3xl p-6 shadow-inner mb-6">
+        <h3 class="text-base sm:text-lg font-black text-slate-700 mb-4 flex items-center justify-center gap-2">
+          <i class="fas fa-user-circle text-orange-400 text-xl"></i> 冒險家快速報到
+        </h3>
+        
+        <div class="space-y-4 text-left">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-black text-slate-500 mb-1.5">班級 (例如 302)</label>
+              <input
+                id="login-class"
+                type="text"
+                placeholder="班級"
+                class="w-full px-4 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-orange-400 focus:ring-0 focus:outline-none font-bold text-center text-slate-800"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-black text-slate-500 mb-1.5">座號 (例如 05)</label>
+              <input
+                id="login-seat"
+                type="number"
+                placeholder="座號"
+                min="1"
+                max="50"
+                class="w-full px-4 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-orange-400 focus:ring-0 focus:outline-none font-bold text-center text-slate-800"
+              />
+            </div>
+          </div>
+
+          <button
+            onclick="handleLogin()"
+            class="w-full mt-2 bg-orange-500 hover:bg-orange-600 border-orange-700 text-white font-black text-lg py-3.5 rounded-2xl border-b-4 btn-3d shadow-lg flex items-center justify-center gap-2 transition-all"
+          >
+            <span>開始飲食冒險</span> <i class="fas fa-rocket"></i>
+          </button>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-400 font-bold">
+        由國小飲食教育推廣小組與《食在幸福》團隊聯合製作
+      </p>
+    </div>
+  </div>
+
+  <!-- 冒險地圖 -->
+  <div id="screen-MAP" class="screen-container max-w-4xl mx-auto px-4 py-6 w-full hidden">
+    <div class="bg-white rounded-3xl shadow-xl border-4 border-yellow-300 p-4 sm:p-8 relative overflow-hidden">
+      <div class="flex flex-col sm:flex-row justify-between items-center gap-4 bg-yellow-50/70 border-2 border-yellow-100 rounded-2xl p-4 mb-6">
+        <div class="text-center sm:text-left">
+          <span class="text-xs font-black text-amber-500 block uppercase tracking-wider">🌟 登入勇士</span>
+          <span id="map-student-info" class="text-lg sm:text-xl font-black text-slate-800">載入中...</span>
+        </div>
+        <div class="flex items-center gap-6 text-center">
+          <div>
+            <span class="text-xs font-black text-amber-500 block">累積分數</span>
+            <span id="map-score-display" class="text-xl sm:text-2xl font-black text-orange-500">0</span>
+          </div>
+          <div>
+            <span class="text-xs font-black text-amber-500 block">挑戰時間</span>
+            <span id="map-time-display" class="text-xl sm:text-2xl font-black text-slate-700">0:00</span>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="text-xl sm:text-2xl font-black text-slate-800 mb-6 text-center flex items-center justify-center gap-2">
+        <i class="fas fa-map-marked-alt text-yellow-500"></i> 幸福餐桌冒險地圖
+      </h3>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 relative z-10">
+        <!-- 第1關 -->
+        <button
+          id="btn-stage-1"
+          onclick="startStage(1)"
+          class="rounded-3xl border-b-8 p-5 text-center transition-all flex flex-col items-center justify-between min-h-[200px]"
+        >
+          <div>
+            <span id="emoji-stage-1" class="text-5xl block mb-2 float-item">🌳</span>
+            <h4 class="text-lg font-black mb-1">禮儀森林</h4>
+            <p class="text-xs opacity-95">用餐禮儀大考驗</p>
+          </div>
+          <div class="w-full mt-4">
+            <span id="status-stage-1" class="text-xs font-black px-3 py-1 rounded-full">可挑戰</span>
+          </div>
+        </button>
+
+        <!-- 第2關 -->
+        <button
+          id="btn-stage-2"
+          onclick="startStage(2)"
+          class="rounded-3xl border-b-8 p-5 text-center transition-all flex flex-col items-center justify-between min-h-[200px]"
+        >
+          <div>
+            <span id="emoji-stage-2" class="text-5xl block mb-2">🔒</span>
+            <h4 class="text-lg font-black mb-1">健康能量城</h4>
+            <p class="text-xs opacity-95">均衡飲食大分類</p>
+          </div>
+          <div class="w-full mt-4">
+            <span id="status-stage-2" class="text-xs font-black px-3 py-1 rounded-full">未解鎖</span>
+          </div>
+        </button>
+
+        <!-- 第3關 -->
+        <button
+          id="btn-stage-3"
+          onclick="startStage(3)"
+          class="rounded-3xl border-b-8 p-5 text-center transition-all flex flex-col items-center justify-between min-h-[200px]"
+        >
+          <div>
+            <span id="emoji-stage-3" class="text-5xl block mb-2">🔒</span>
+            <h4 class="text-lg font-black mb-1">惜食迷宮</h4>
+            <p class="text-xs opacity-95">阻止浪費怪獸</p>
+          </div>
+          <div class="w-full mt-4">
+            <span id="status-stage-3" class="text-xs font-black px-3 py-1 rounded-full">未解鎖</span>
+          </div>
+        </button>
+
+        <!-- 第4關 -->
+        <button
+          id="btn-stage-4"
+          onclick="startStage(4)"
+          class="rounded-3xl border-b-8 p-5 text-center transition-all flex flex-col items-center justify-between min-h-[200px]"
+        >
+          <div>
+            <span id="emoji-stage-4" class="text-5xl block mb-2">🔒</span>
+            <h4 class="text-lg font-black mb-1">幸福城堡</h4>
+            <p class="text-xs opacity-95">綜合限時快問快答</p>
+          </div>
+          <div class="w-full mt-4">
+            <span id="status-stage-4" class="text-xs font-black px-3 py-1 rounded-full">未解鎖</span>
+          </div>
+        </button>
+      </div>
+
+      <div class="mt-12 pt-8 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4">
+        <button
+          onclick="goScreen('LEADERBOARD')"
+          class="bg-sky-500 hover:bg-sky-600 text-white font-black text-base px-6 py-3 rounded-2xl shadow-md border-b-4 border-sky-700 flex items-center gap-2 btn-3d"
+        >
+          <i class="fas fa-trophy text-yellow-300"></i> 觀看榮譽排行榜
+        </button>
+
+        <button
+          id="map-cert-btn"
+          onclick="goScreen('CERTIFICATE')"
+          class="font-black text-base px-6 py-3 rounded-2xl shadow-md border-b-4 flex items-center gap-2 btn-3d bg-gray-200 border-gray-300 text-gray-400 cursor-not-allowed"
+          disabled
+        >
+          <i class="fas fa-graduation-cap"></i> 查看榮譽通關證書
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第一關 -->
+  <div id="screen-STAGE1" class="screen-container max-w-2xl mx-auto px-4 py-6 w-full hidden">
+    <div class="bg-white rounded-3xl shadow-xl border-4 border-emerald-400 p-6 relative">
+      <div class="w-full bg-emerald-100 h-3 rounded-full overflow-hidden mb-6">
+        <div id="stage1-progress" class="bg-emerald-500 h-full transition-all duration-300" style="width: 50%;"></div>
+      </div>
+
+      <div class="flex justify-between items-center mb-4">
+        <span class="text-emerald-700 font-black text-base sm:text-lg bg-emerald-50 border border-emerald-200 px-4 py-1 rounded-full">
+          🌳 第一關：禮儀森林
+        </span>
+        <span class="text-orange-500 font-bold" id="stage1-score-display">分</span>
+      </div>
+
+      <h3 class="text-xl sm:text-2xl font-black text-slate-800 mb-6 leading-relaxed" id="stage1-question-title">
+        載入中...
+      </h3>
+
+      <div class="space-y-4 mb-6" id="stage1-options-container"></div>
+
+      <div id="stage1-tip-box" class="bg-yellow-50 border-2 border-yellow-200 rounded-2xl p-4 mb-2 hidden">
+        <span class="font-bold text-yellow-800 text-sm block mb-1">💡 小勇士補給站：</span>
+        <p class="text-yellow-900 text-sm leading-relaxed" id="stage1-tip-text">提示內容</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第二關 -->
+  <div id="screen-STAGE2" class="screen-container max-w-3xl mx-auto px-4 py-6 w-full hidden">
+    <div class="bg-white rounded-3xl shadow-xl border-4 border-orange-400 p-6">
+      <div class="flex justify-between items-center mb-4">
+        <span class="text-orange-700 font-black text-base sm:text-lg bg-orange-50 border border-orange-200 px-4 py-1 rounded-full">
+          🥦 第二關：健康能量城
+        </span>
+        <span class="text-orange-500 font-bold" id="stage2-score-display">分</span>
+      </div>
+
+      <!-- 分類遊戲畫面 -->
+      <div id="stage2-sort-game">
+        <p class="text-center text-slate-600 font-bold text-base mb-6 leading-relaxed">
+          請幫小精靈把 <strong class="text-green-600">健康營養的食物</strong> 放入「能量餐盤」，將 <strong class="text-red-500">糖油加工食品</strong> 放入「糖油陷阱」！
+        </p>
+
+        <div id="stage2-current-card-box" class="flex justify-center mb-6"></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+          <div class="bg-green-50 border-4 border-green-300 rounded-3xl p-5 min-h-[160px]">
+            <h4 class="text-base sm:text-lg font-black text-green-700 text-center mb-4"><i class="fas fa-apple-alt"></i> 能量餐盤 (六大類)</h4>
+            <div class="flex flex-wrap gap-2 justify-center" id="stage2-plate-healthy"></div>
+          </div>
+
+          <div class="bg-red-50 border-4 border-red-300 rounded-3xl p-5 min-h-[160px]">
+            <h4 class="text-base sm:text-lg font-black text-red-600 text-center mb-4"><i class="fas fa-exclamation-triangle"></i> 糖油陷阱 (多油糖鹽)</h4>
+            <div class="flex flex-wrap gap-2 justify-center" id="stage2-plate-unhealthy"></div>
+          </div>
+        </div>
+
+        <div class="flex justify-center gap-4">
+          <button
+            id="stage2-verify-btn"
+            onclick="verifyStage2Sorting()"
+            class="text-lg font-black px-8 py-3.5 rounded-2xl border-b-4 btn-3d shadow-lg bg-gray-200 border-gray-300 text-gray-400 cursor-not-allowed"
+            disabled
+          >
+            🚀 驗證食物分類
+          </button>
+        </div>
+      </div>
+
+      <!-- 魔王題畫面 -->
+      <div id="stage2-boss-game" class="hidden text-center py-6">
+        <div class="text-6xl mb-4 animate-bounce">👑</div>
+        <h3 class="text-xl sm:text-2xl font-black text-orange-600 mb-2">能量城魔王挑戰！</h3>
+        <p class="text-slate-600 font-bold mb-6 text-base sm:text-lg">「炎炎夏日，運動流汗後，以下哪一種飲料對身體最健康、完全沒有負擔？」</p>
+
+        <div class="space-y-4 max-w-md mx-auto mb-8" id="stage2-boss-options"></div>
+
+        <div class="bg-yellow-50 border border-yellow-200 rounded-2xl p-4 max-w-md mx-auto mb-6 hidden" id="stage2-boss-explain">
+          <p class="text-sm font-bold text-yellow-800" id="stage2-boss-explain-text"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第三關 -->
+  <div id="screen-STAGE3" class="screen-container max-w-2xl mx-auto px-4 py-6 w-full hidden">
+    <div class="bg-white rounded-3xl shadow-xl border-4 border-sky-400 p-6">
+      <div class="flex justify-between items-center mb-6">
+        <span class="text-sky-700 font-black text-base sm:text-lg bg-sky-50 border border-sky-200 px-4 py-1 rounded-full">
+          🍚 第三關：惜食迷宮
+        </span>
+        <span class="text-orange-500 font-bold" id="stage3-score-display">分</span>
+      </div>
+
+      <div class="text-center mb-6">
+        <div class="text-5xl mb-2 float-item">👾</div>
+        <h4 class="text-lg sm:text-xl font-black text-red-500">阻止浪費怪獸「浪費王」！</h4>
+        <p class="text-slate-500 text-xs sm:text-sm font-bold">做出正確的珍惜食物抉擇，幫助食物精靈走出迷宮！</p>
+      </div>
+
+      <div class="bg-sky-50/70 border-2 border-sky-100 rounded-2xl p-6 mb-6">
+        <h3 class="text-lg sm:text-xl font-black text-slate-800 leading-relaxed mb-4" id="stage3-question-title">
+          問題內容
+        </h3>
+        <div class="space-y-4" id="stage3-options-container"></div>
+      </div>
+
+      <div class="bg-yellow-50 border border-yellow-200 rounded-2xl p-4 hidden" id="stage3-tip-box">
+        <span class="font-bold text-yellow-800 text-xs block mb-1">💡 惜食小常識：</span>
+        <p class="text-yellow-950 text-sm" id="stage3-tip-text">提示資訊</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第四關 -->
+  <div id="screen-STAGE4" class="screen-container max-w-2xl mx-auto px-4 py-6 w-full hidden">
+    <div class="bg-white rounded-3xl shadow-xl border-4 border-purple-400 p-6">
+      <div class="flex justify-between items-center mb-6">
+        <span class="text-purple-700 font-black text-base sm:text-lg bg-purple-50 border border-purple-200 px-4 py-1 rounded-full flex items-center gap-2">
+          🏆 最終戰：幸福城堡
+        </span>
+        <div class="flex items-center gap-1.5 text-red-500 font-bold bg-red-50 border border-red-100 px-3 py-1 rounded-full text-sm">
+          <i class="fas fa-clock"></i>
+          <span>剩餘 <span id="stage4-timer">15</span> 秒</span>
+        </div>
+      </div>
+
+      <div class="bg-purple-600 rounded-2xl p-4 text-white mb-6 text-center">
+        <h3 class="text-lg font-black mb-1">🏰 城堡終極快問快答！</h3>
+        <p class="text-xs text-purple-200">時間快速流逝，小勇士保持冷靜喔！</p>
+      </div>
+
+      <div class="mb-6">
+        <h4 class="text-base sm:text-lg font-black text-slate-800 leading-relaxed mb-4" id="stage4-question-title">
+          問題載入中...
+        </h4>
+        <div class="space-y-4" id="stage4-options-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通關證書 -->
+  <div id="screen-CERTIFICATE" class="screen-container max-w-2xl mx-auto px-4 py-6 w-full hidden">
+    <div 
+      class="bg-white rounded-[36px] shadow-2xl p-6 sm:p-10 border-[10px] border-amber-400 relative overflow-hidden text-center"
+      style="background-image: radial-gradient(#fdfbf7 70%, #f7f3e9)"
+    >
+      <div class="absolute top-0 right-0 w-24 h-24 bg-amber-500 transform rotate-45 translate-x-12 -translate-y-12 flex items-end justify-center pb-2">
+        <span class="text-white font-bold text-[10px]">OFFICIAL</span>
+      </div>
+
+      <div class="text-6xl mb-4 animate-pulse">🏅</div>
+      <h2 class="text-2xl sm:text-3.5xl font-black text-amber-800 tracking-wider mb-1">
+        《食在幸福》線上挑戰通關證書
+      </h2>
+      <p class="text-amber-600 font-black tracking-widest text-xs mb-8">CERTIFICATE OF COMPLETION</p>
+
+      <div class="border-t border-b border-amber-200 py-6 my-6 max-w-md mx-auto">
+        <p class="text-slate-500 text-sm sm:text-base mb-2 font-bold">恭喜幸福王國小勇士</p>
+        <h3 class="text-2xl sm:text-3xl font-black text-slate-800 my-4">
+          <span id="cert-class">--</span>班 <span id="cert-seat">--</span>號 勇士
+        </h3>
+        <p class="text-slate-600 text-sm sm:text-base leading-relaxed px-4 font-bold">
+          順利闖過「禮儀森林」、「健康能量城」、「惜食迷宮」與「幸福餐桌城堡」等四大關卡，特頒發此證書以茲鼓勵！
+        </p>
+      </div>
+
+      <!-- 榮譽勳章 -->
+      <div class="grid grid-cols-4 gap-2 max-w-sm mx-auto my-6 text-center">
+        <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-2 flex flex-col items-center">
+          <span class="text-3xl mb-1">🥄</span>
+          <span class="text-[10px] sm:text-xs font-black text-emerald-800">禮儀達人</span>
+        </div>
+        <div class="bg-orange-50 border border-orange-100 rounded-2xl p-2 flex flex-col items-center">
+          <span class="text-3xl mb-1">🥦</span>
+          <span class="text-[10px] sm:text-xs font-black text-orange-800">健康勇者</span>
+        </div>
+        <div class="bg-sky-50 border border-sky-100 rounded-2xl p-2 flex flex-col items-center">
+          <span class="text-3xl mb-1">🍚</span>
+          <span class="text-[10px] sm:text-xs font-black text-sky-800">惜食英雄</span>
+        </div>
+        <div class="bg-purple-50 border border-purple-100 rounded-2xl p-2 flex flex-col items-center">
+          <span class="text-3xl mb-1">🏆</span>
+          <span class="text-[10px] sm:text-xs font-black text-purple-800">幸福守護</span>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row justify-around items-center text-xs sm:text-sm text-slate-500 border-t border-dashed border-amber-200 pt-6">
+        <div>
+          <p class="font-black">挑戰總得分：<span class="text-amber-600 text-xl font-black" id="cert-score">0</span> 分</p>
+        </div>
+        <div class="mt-2 sm:mt-0">
+          <p class="font-black">挑戰總時間：<span class="text-amber-600 text-xl font-black" id="cert-time">0:00</span></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 控制按鈕：包含「下一位挑戰者」選項 -->
+    <div class="mt-8 flex flex-wrap justify-center gap-4">
+      <button
+        onclick="nextStudent()"
+        class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-lg px-8 py-4 rounded-2xl shadow-xl flex items-center gap-2 border-b-4 border-emerald-800 btn-3d ring-4 ring-emerald-200"
+      >
+        <i class="fas fa-user-plus text-yellow-300"></i> 下一位挑戰者 ➔
+      </button>
+
+      <button
+        onclick="goScreen('LEADERBOARD')"
+        class="bg-sky-500 hover:bg-sky-600 text-white font-black text-lg px-7 py-4 rounded-2xl shadow-lg flex items-center gap-2 border-b-4 border-sky-700 btn-3d"
+      >
+        <i class="fas fa-trophy"></i> 本日排行榜
+      </button>
+      
+      <button
+        onclick="goScreen('MAP')"
+        class="bg-slate-400 hover:bg-slate-500 text-white font-bold text-lg px-6 py-4 rounded-2xl border-b-4 border-slate-600 btn-3d"
+      >
+        返回地圖
+      </button>
+    </div>
+  </div>
+
+  <!-- 排行榜 -->
+  <div id="screen-LEADERBOARD" class="screen-container max-w-2xl mx-auto px-4 py-6 w-full hidden">
+    <div class="bg-white rounded-3xl shadow-xl border-4 border-sky-400 p-6">
+      <div class="text-center mb-6">
+        <div class="text-5xl mb-2 float-item">🏆</div>
+        <h2 class="text-2xl sm:text-3xl font-black text-sky-800">幸福冒險排行榜</h2>
+        <p class="text-slate-400 font-bold text-xs sm:text-sm mt-1">
+          本榜僅顯示班級與座號，保障隱私、簡單明確！
+        </p>
+      </div>
+
+      <div class="overflow-hidden border-2 border-sky-100 rounded-2xl mb-8">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-sky-500 text-white font-black text-sm sm:text-base">
+              <th class="p-3.5 text-center">名次</th>
+              <th class="p-3.5">班級</th>
+              <th class="p-3.5">座號</th>
+              <th class="p-3.5 text-center">得分</th>
+              <th class="p-3.5 text-center">時間</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-table-body"></tbody>
+        </table>
+      </div>
+
+      <div class="flex justify-center gap-4">
+        <button
+          onclick="goScreen('MAP')"
+          class="bg-orange-500 hover:bg-orange-600 border-orange-700 text-white font-black text-lg px-8 py-3.5 rounded-2xl border-b-4 btn-3d shadow-lg"
+        >
+          回冒險地圖
+        </button>
+        <button
+          onclick="goScreen('HOME')"
+          class="bg-slate-400 hover:bg-slate-500 border-slate-600 text-white font-bold text-lg px-6 py-3.5 rounded-2xl border-b-4 btn-3d"
+        >
+          回首頁
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 教師後台 -->
+  <div id="screen-TEACHER" class="screen-container max-w-5xl mx-auto px-4 py-6 w-full hidden">
+    <div id="teacher-login-box" class="max-w-md mx-auto bg-white rounded-3xl shadow-xl p-8 border-4 border-slate-800">
+      <h2 class="text-xl sm:text-2xl font-black text-slate-800 text-center mb-6 flex items-center justify-center gap-2">
+        <i class="fas fa-shield-alt text-red-500"></i> 教師後台安全驗證
+      </h2>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-slate-600 font-bold mb-2 text-sm">請輸入後台管理密碼：</label>
+          <input
+            id="teacher-password"
+            type="password"
+            placeholder="預設密碼請輸入 1234"
+            class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-slate-500 focus:outline-none font-bold text-center"
+          />
+        </div>
+        <button
+          onclick="verifyTeacherPassword()"
+          class="w-full bg-slate-800 hover:bg-slate-900 border-slate-950 text-white font-black py-3.5 rounded-2xl border-b-4 btn-3d shadow-md"
+        >
+          安全登入
+        </button>
+        <button
+          onclick="goScreen('HOME')"
+          class="w-full bg-gray-200 text-gray-700 font-bold py-2 rounded-2xl"
+        >
+          返回首頁
+        </button>
+      </div>
+    </div>
+
+    <div id="teacher-dashboard" class="hidden bg-white rounded-3xl shadow-xl border-4 border-slate-800 p-4 sm:p-6">
+      <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 border-b pb-6 border-slate-100">
+        <div>
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-800 flex items-center gap-2">
+            <i class="fas fa-university text-slate-700"></i> 食在幸福管理後台
+          </h2>
+          <p class="text-slate-500 font-bold text-xs sm:text-sm mt-1">分析學生容易答錯的盲點，並可同步至試算表</p>
+        </div>
+        
+        <div class="flex flex-wrap gap-2">
+          <button onclick="simulateMockStudents()" class="bg-yellow-400 hover:bg-yellow-500 border-yellow-600 text-slate-800 font-black text-xs px-3.5 py-2 rounded-xl border-b-4 btn-3d shadow-sm">
+            🧪 模擬生成學生
+          </button>
+          <button onclick="exportLeaderboardCSV()" class="bg-emerald-600 hover:bg-emerald-700 border-emerald-800 text-white font-black text-xs px-3.5 py-2 rounded-xl border-b-4 btn-3d shadow-sm flex items-center gap-1">
+            <i class="fas fa-file-excel"></i> 匯出成績 (CSV)
+          </button>
+          <button onclick="clearLeaderboard()" class="bg-red-500 hover:bg-red-600 border-red-700 text-white font-black text-xs px-3.5 py-2 rounded-xl border-b-4 btn-3d shadow-sm">
+            <i class="fas fa-trash-alt"></i> 清除全部紀錄
+          </button>
+          <button onclick="logoutTeacher()" class="bg-slate-500 hover:bg-slate-600 text-white font-bold text-xs px-3.5 py-2 rounded-xl">
+            登出
+          </button>
+        </div>
+      </div>
+
+      <!-- 雲端試算表設定 -->
+      <div class="bg-yellow-50 border-2 border-yellow-200 rounded-2xl p-4 mb-6">
+        <h4 class="font-black text-yellow-800 mb-2 flex items-center gap-1.5 text-sm sm:text-base">
+          <i class="fas fa-share-alt"></i> 自動串接 Google 試算表設定
+        </h4>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input 
+            id="sheet-api-input"
+            type="text"
+            placeholder="請貼上部署後取得的 Web 應用程式網址 (包含 /exec)"
+            class="flex-1 px-4 py-2.5 rounded-xl border border-yellow-300 focus:outline-none focus:border-yellow-500 font-bold text-sm text-slate-700"
+          />
+          <button 
+            onclick="saveGoogleSheetUrl()"
+            class="bg-yellow-600 hover:bg-yellow-700 border-yellow-800 text-white font-black px-6 py-2.5 rounded-xl border-b-4 btn-3d shadow-md text-sm whitespace-nowrap"
+          >
+            儲存設定
+          </button>
+        </div>
+      </div>
+
+      <!-- 數據看板 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+        <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-5 flex items-center gap-4">
+          <div class="bg-blue-500 text-white text-2xl p-3.5 rounded-2xl">
+            <i class="fas fa-users"></i>
+          </div>
+          <div>
+            <span class="text-slate-500 text-xs font-bold block">累計挑戰人數</span>
+            <span id="stat-count" class="text-2xl sm:text-3xl font-black text-slate-800">0 人</span>
+          </div>
+        </div>
+
+        <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-5 flex items-center gap-4">
+          <div class="bg-emerald-500 text-white text-2xl p-3.5 rounded-2xl">
+            <i class="fas fa-star"></i>
+          </div>
+          <div>
+            <span class="text-slate-500 text-xs font-bold block">平均挑戰總得分</span>
+            <span id="stat-avg" class="text-2xl sm:text-3xl font-black text-slate-800">0 分</span>
+          </div>
+        </div>
+
+        <div class="bg-purple-50 border-2 border-purple-200 rounded-2xl p-5 flex items-center gap-4">
+          <div class="bg-purple-500 text-white text-2xl p-3.5 rounded-2xl">
+            <i class="fas fa-clock"></i>
+          </div>
+          <div>
+            <span class="text-slate-500 text-xs font-bold block">平均挑戰總秒數</span>
+            <span id="stat-time" class="text-2xl sm:text-3xl font-black text-slate-800">0 秒</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 詳細名單 & 易錯題目 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+          <h3 class="font-black text-slate-800 mb-4 flex items-center gap-2 text-base sm:text-lg">
+            <i class="fas fa-list-ol"></i> 挑戰名冊與狀態 (<span id="teacher-list-count">0</span>)
+          </h3>
+          <div class="overflow-x-auto max-h-[360px] overflow-y-auto">
+            <table class="w-full text-left bg-white rounded-xl overflow-hidden border border-slate-100 text-xs sm:text-sm">
+              <thead class="bg-slate-100 text-slate-700 font-bold sticky top-0">
+                <tr>
+                  <th class="p-3">班級</th>
+                  <th class="p-3">座號</th>
+                  <th class="p-3 text-center">通關進度</th>
+                  <th class="p-3 text-center">總分數</th>
+                  <th class="p-3 text-center">秒數</th>
+                </tr>
+              </thead>
+              <tbody id="teacher-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+          <h3 class="font-black text-slate-800 mb-4 flex items-center gap-2 text-base sm:text-lg">
+            <i class="fas fa-chart-bar"></i> 飲食教育易錯題排行 (答錯次數)
+          </h3>
+          <div class="space-y-4" id="teacher-chart-container"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function goScreen(screenId) {
+      playSound('click');
+      document.querySelectorAll('.screen-container').forEach(el => el.classList.add('hidden'));
+      document.getElementById('screen-' + screenId).classList.remove('hidden');
+      state.currentScreen = screenId;
+
+      if (screenId === 'MAP') {
+        updateMapScreen();
+      } else if (screenId === 'LEADERBOARD') {
+        renderLeaderboard();
+      } else if (screenId === 'CERTIFICATE') {
+        renderCertificate();
+      } else if (screenId === 'TEACHER') {
+        if (state.teacherLoggedIn) {
+          showTeacherDashboard();
+        } else {
+          showTeacherLogin();
+        }
+      }
+    }
+
+    function startGlobalTimer() {
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      state.timerInterval = setInterval(() => {
+        if (state.student && state.currentScreen !== 'HOME' && state.currentScreen !== 'CERTIFICATE' && state.currentScreen !== 'TEACHER') {
+          state.totalTimeSpent++;
+          localStorage.setItem('happy_food_timespent', state.totalTimeSpent);
+          
+          const mapTimeDisplay = document.getElementById('map-time-display');
+          if (mapTimeDisplay) mapTimeDisplay.innerText = formatTime(state.totalTimeSpent);
+        }
+      }, 1000);
+    }
+
+    window.onload = function() {
+      const savedStudent = localStorage.getItem('happy_food_student');
+      const savedUnlocked = localStorage.getItem('happy_food_unlocked');
+      const savedCompleted = localStorage.getItem('happy_food_completed');
+      const savedScore = localStorage.getItem('happy_food_score');
+      const savedTime = localStorage.getItem('happy_food_timespent');
+      const savedSheet = localStorage.getItem('happy_food_sheet_url');
+
+      if (savedStudent) {
+        state.student = JSON.parse(savedStudent);
+        document.getElementById('reset-btn').classList.remove('hidden');
+      }
+      if (savedUnlocked) state.unlockedStages = JSON.parse(savedUnlocked);
+      if (savedCompleted) state.completedStages = JSON.parse(savedCompleted);
+      if (savedScore) state.gameScore = parseInt(savedScore, 10);
+      if (savedTime) state.totalTimeSpent = parseInt(savedTime, 10);
+      if (savedSheet) {
+        state.googleSheetUrl = savedSheet;
+        document.getElementById('sheet-api-input').value = savedSheet;
+      }
+
+      const savedLeaderboard = localStorage.getItem('happy_food_leaderboard');
+      if (savedLeaderboard) {
+        state.leaderboard = JSON.parse(savedLeaderboard);
+      } else {
+        state.leaderboard = [
+          { classId: '302', seatNo: '05', score: 100, time: 135, stages: [true, true, true, true] },
+          { classId: '301', seatNo: '12', score: 95, time: 154, stages: [true, true, true, true] },
+          { classId: '305', seatNo: '18', score: 90, time: 178, stages: [true, true, true, true] },
+          { classId: '302', seatNo: '21', score: 100, time: 142, stages: [true, true, true, true] },
+          { classId: '304', seatNo: '03', score: 85, time: 190, stages: [true, true, true, true] }
+        ];
+        localStorage.setItem('happy_food_leaderboard', JSON.stringify(state.leaderboard));
+      }
+
+      const savedWrong = localStorage.getItem('happy_food_wrong_stats');
+      if (savedWrong) {
+        state.wrongStats = JSON.parse(savedWrong);
+      }
+
+      startGlobalTimer();
+
+      if (state.student) {
+        goScreen('MAP');
+      } else {
+        goScreen('HOME');
+      }
+    };
+
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    // 登入處理 (僅需班級與座號)
+    function handleLogin() {
+      const classVal = document.getElementById('login-class').value.trim();
+      const seatVal = document.getElementById('login-seat').value.trim();
+
+      if (!classVal || !seatVal) {
+        showAlert('登入失敗', '請輸入班級與座號喔！', '❌');
+        return;
+      }
+
+      state.student = {
+        classId: classVal,
+        seatNo: seatVal.padStart(2, '0')
+      };
+
+      localStorage.setItem('happy_food_student', JSON.stringify(state.student));
+      document.getElementById('reset-btn').classList.remove('hidden');
+      
+      state.unlockedStages = [true, false, false, false];
+      state.completedStages = [false, false, false, false];
+      state.gameScore = 0;
+      state.totalTimeSpent = 0;
+      localStorage.setItem('happy_food_unlocked', JSON.stringify(state.unlockedStages));
+      localStorage.setItem('happy_food_completed', JSON.stringify(state.completedStages));
+      localStorage.setItem('happy_food_score', state.gameScore);
+      localStorage.setItem('happy_food_timespent', state.totalTimeSpent);
+
+      playSound('win');
+      goScreen('MAP');
+    }
+
+    function updateMapScreen() {
+      if (!state.student) return;
+
+      document.getElementById('map-student-info').innerText = `${state.student.classId}班 ${state.student.seatNo}號 勇士`;
+      document.getElementById('map-score-display').innerText = state.gameScore;
+      document.getElementById('map-time-display').innerText = formatTime(state.totalTimeSpent);
+
+      const configs = [
+        { id: 1, baseBg: 'bg-emerald-500 border-emerald-700 hover:bg-emerald-600', emoji: '🌳' },
+        { id: 2, baseBg: 'bg-orange-500 border-orange-700 hover:bg-orange-600', emoji: '🥦' },
+        { id: 3, baseBg: 'bg-sky-500 border-sky-700 hover:bg-sky-600', emoji: '🍚' },
+        { id: 4, baseBg: 'bg-purple-500 border-purple-700 hover:bg-purple-600', emoji: '🏰' }
+      ];
+
+      configs.forEach((config, idx) => {
+        const btn = document.getElementById(`btn-stage-${config.id}`);
+        const emojiSpan = document.getElementById(`emoji-stage-${config.id}`);
+        const statusSpan = document.getElementById(`status-stage-${config.id}`);
+
+        const isLocked = !state.unlockedStages[idx];
+        const isDone = state.completedStages[idx];
+
+        btn.className = `rounded-3xl border-b-8 p-5 text-center transition-all flex flex-col items-center justify-between min-h-[200px] text-white`;
+        btn.disabled = isLocked;
+
+        if (isLocked) {
+          btn.classList.add('bg-gray-100', 'border-gray-300', 'opacity-60', 'cursor-not-allowed');
+          emojiSpan.innerText = '🔒';
+          statusSpan.innerText = '未解鎖';
+          statusSpan.className = 'text-xs font-black bg-gray-200 text-gray-500 px-3 py-1 rounded-full';
+        } else {
+          btn.className += ` ${config.baseBg} shadow-lg active:translate-y-1 btn-3d`;
+          emojiSpan.innerText = config.emoji;
+          
+          if (isDone) {
+            statusSpan.innerText = '✨ 通關';
+            statusSpan.className = 'text-xs font-black bg-green-100 text-green-800 px-3 py-1 rounded-full flex items-center justify-center gap-1';
+          } else {
+            statusSpan.innerText = '可挑戰 ➔';
+            statusSpan.className = 'text-xs font-black bg-white text-slate-800 px-3 py-1 rounded-full animate-pulse';
+          }
+        }
+      });
+
+      const certBtn = document.getElementById('map-cert-btn');
+      if (state.completedStages[3]) {
+        certBtn.className = 'bg-amber-500 hover:bg-amber-600 border-amber-700 text-white cursor-pointer font-black text-base px-6 py-3 rounded-2xl shadow-md border-b-4 flex items-center gap-2 btn-3d';
+        certBtn.disabled = false;
+      } else {
+        certBtn.className = 'font-black text-base px-6 py-3 rounded-2xl shadow-md border-b-4 flex items-center gap-2 btn-3d bg-gray-200 border-gray-300 text-gray-400 cursor-not-allowed';
+        certBtn.disabled = true;
+      }
+    }
+  </script>
+
+  <script>
+    function startStage(stageId) {
+      playSound('click');
+      state.stageTemp = {};
+
+      if (stageId === 1) {
+        initStage1();
+      } else if (stageId === 2) {
+        initStage2();
+      } else if (stageId === 3) {
+        initStage3();
+      } else if (stageId === 4) {
+        initStage4();
+      }
+    }
+
+    function completeStage(stageIndex, scoreEarned) {
+      playSound('win');
+      state.completedStages[stageIndex] = true;
+      state.gameScore += scoreEarned;
+
+      if (stageIndex < 3) {
+        state.unlockedStages[stageIndex + 1] = true;
+      }
+
+      localStorage.setItem('happy_food_unlocked', JSON.stringify(state.unlockedStages));
+      localStorage.setItem('happy_food_completed', JSON.stringify(state.completedStages));
+      localStorage.setItem('happy_food_score', state.gameScore);
+
+      if (stageIndex === 3) {
+        const studentRecord = {
+          classId: state.student.classId,
+          seatNo: state.student.seatNo,
+          score: state.gameScore,
+          time: state.totalTimeSpent,
+          stages: state.completedStages
+        };
+
+        state.leaderboard.push(studentRecord);
+        state.leaderboard.sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          return a.time - b.time;
+        });
+        localStorage.setItem('happy_food_leaderboard', JSON.stringify(state.leaderboard));
+
+        sendToGoogleSheet(studentRecord);
+
+        showAlert('🎉 拯救成功！', '您已成功解開幸福城堡的封印，快來看看您的榮譽通關證書吧！', '🏅');
+        goScreen('CERTIFICATE');
+      } else {
+        showAlert('關卡完成！', `恭喜通過第 ${stageIndex + 1} 關！獲得額外積分，下一關已自動解鎖！`, '✨');
+        goScreen('MAP');
+      }
+    }
+
+    function sendToGoogleSheet(record) {
+      if (!state.googleSheetUrl) return;
+      fetch(state.googleSheetUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(record)
+      }).catch(err => console.error('雲端同步失敗:', err));
+    }
+  </script>
+
+  <!-- 第一關邏輯：移除手動按鈕，作答後延遲直接進下一題/下一關 -->
+  <script>
+    const stage1Questions = [
+      {
+        id: 'L1_Q1',
+        title: '吃飯時如果想要跟旁邊的同學說話，應該怎麼做？',
+        options: [
+          { text: '大聲喊叫，讓全班都聽到。', correct: false },
+          { text: '先把嘴巴裡的食物吞下去，再用適當的音量說話。', correct: true },
+          { text: '邊咬大口排骨邊講話，可以節省時間。', correct: false }
+        ],
+        tip: '嘴巴有食物時說話容易噎到，也容易噴出食物，非常不禮貌喔！'
+      },
+      {
+        id: 'L1_Q2',
+        title: '當餐桌上有自己不喜歡吃的蔬菜（例如青椒、茄子）時，你應該：',
+        options: [
+          { text: '偷偷把蔬菜丟到地上，假裝沒看見。', correct: false },
+          { text: '大聲抗議：「這好難吃！我絕對不要吃！」', correct: false },
+          { text: '抱持嘗試的心情吃一小口，或是有禮貌地裝盛適量。', correct: true }
+        ],
+        tip: '多嘗試才能獲得更豐富的營養，感恩農夫與廚師的辛勞！'
+      }
+    ];
+
+    function initStage1() {
+      state.stageTemp = {
+        currentQ: 0,
+        score: 0,
+        answered: false
+      };
+      renderStage1Question();
+      goScreen('STAGE1');
+    }
+
+    function renderStage1Question() {
+      const qIndex = state.stageTemp.currentQ;
+      const q = stage1Questions[qIndex];
+      
+      const percent = ((qIndex + 1) / stage1Questions.length) * 100;
+      document.getElementById('stage1-progress').style.width = percent + '%';
+      document.getElementById('stage1-score-display').innerText = `目前得分: ${state.gameScore + state.stageTemp.score}`;
+
+      document.getElementById('stage1-question-title').innerText = `${qIndex + 1}. ${q.title}`;
+      document.getElementById('stage1-tip-box').classList.add('hidden');
+      state.stageTemp.answered = false;
+
+      const optContainer = document.getElementById('stage1-options-container');
+      optContainer.innerHTML = '';
+
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.onclick = () => selectStage1Answer(idx);
+        btn.className = 'w-full text-left p-4 rounded-2xl text-base sm:text-lg font-bold border-2 border-slate-100 bg-emerald-50/40 hover:bg-emerald-50 active:scale-[0.98] transition-all flex items-center justify-between text-slate-700';
+        btn.innerHTML = `<span>${opt.text}</span>`;
+        optContainer.appendChild(btn);
+      });
+    }
+
+    function selectStage1Answer(selectedIdx) {
+      if (state.stageTemp.answered) return;
+      state.stageTemp.answered = true;
+
+      const qIndex = state.stageTemp.currentQ;
+      const q = stage1Questions[qIndex];
+      const isCorrect = q.options[selectedIdx].correct;
+      const optButtons = document.getElementById('stage1-options-container').children;
+
+      if (isCorrect) {
+        playSound('correct');
+        state.stageTemp.score += 12;
+        optButtons[selectedIdx].className = 'w-full text-left p-4 rounded-2xl text-base sm:text-lg font-bold border-2 border-green-500 bg-green-100 text-green-800 flex items-center justify-between';
+        optButtons[selectedIdx].innerHTML += '<i class="fas fa-check-circle text-green-600"></i>';
+      } else {
+        playSound('wrong');
+        state.wrongStats[q.id]++;
+        localStorage.setItem('happy_food_wrong_stats', JSON.stringify(state.wrongStats));
+
+        optButtons[selectedIdx].className = 'w-full text-left p-4 rounded-2xl text-base sm:text-lg font-bold border-2 border-red-500 bg-red-100 text-red-800 flex items-center justify-between';
+        optButtons[selectedIdx].innerHTML += '<i class="fas fa-times-circle text-red-600"></i>';
+
+        q.options.forEach((opt, idx) => {
+          if (opt.correct) {
+            optButtons[idx].className = 'w-full text-left p-4 rounded-2xl text-base sm:text-lg font-bold border-2 border-green-500 bg-green-50 text-green-800 flex items-center justify-between';
+          }
+        });
+      }
+
+      for (let btn of optButtons) {
+        btn.disabled = true;
+      }
+
+      // 顯示提示
+      document.getElementById('stage1-tip-text').innerText = q.tip;
+      document.getElementById('stage1-tip-box').classList.remove('hidden');
+
+      // 自動延遲推進（無下一題按鈕）
+      setTimeout(() => {
+        if (state.stageTemp.currentQ < stage1Questions.length - 1) {
+          state.stageTemp.currentQ++;
+          renderStage1Question();
+        } else {
+          completeStage(0, state.stageTemp.score + 1);
+        }
+      }, 1300);
+    }
+  </script>
+
+  <!-- 第二關邏輯：魔王題答題後自動直接通關 -->
+  <script>
+    const stage2Foods = [
+      { id: 'f1', name: '🥦 綠花椰菜', healthy: true },
+      { id: 'f2', name: '🥤 冰可樂', healthy: false },
+      { id: 'f3', name: '🍎 紅蘋果', healthy: true },
+      { id: 'f4', name: '🍟 炸薯條', healthy: false },
+      { id: 'f5', name: '🥛 鮮牛奶', healthy: true },
+      { id: 'f6', name: '🍩 甜甜圈', healthy: false }
+    ];
+
+    function initStage2() {
+      state.stageTemp = {
+        foodList: [...stage2Foods],
+        healthyPlate: [],
+        unhealthyPlate: [],
+        score: 0
+      };
+
+      document.getElementById('stage2-sort-game').classList.remove('hidden');
+      document.getElementById('stage2-boss-game').classList.add('hidden');
+      document.getElementById('stage2-plate-healthy').innerHTML = '';
+      document.getElementById('stage2-plate-unhealthy').innerHTML = '';
+      document.getElementById('stage2-score-display').innerText = `目前得分: ${state.gameScore}`;
+
+      renderStage2Card();
+      goScreen('STAGE2');
+    }
+
+    function renderStage2Card() {
+      const box = document.getElementById('stage2-current-card-box');
+      const verifyBtn = document.getElementById('stage2-verify-btn');
+
+      if (state.stageTemp.foodList.length === 0) {
+        box.innerHTML = `
+          <div class="text-center p-6 bg-green-50 border-2 border-green-200 rounded-3xl">
+            <p class="text-green-800 font-black text-lg">🎉 所有食物分類完成！</p>
+            <p class="text-slate-500 text-xs mt-1 font-bold">請點擊下方「驗證食物分類」進行檢查。</p>
+          </div>
+        `;
+        verifyBtn.disabled = false;
+        verifyBtn.className = 'bg-orange-500 hover:bg-orange-600 border-orange-700 text-white text-lg font-black px-8 py-3.5 rounded-2xl border-b-4 btn-3d shadow-lg';
+        return;
+      }
+
+      verifyBtn.disabled = true;
+      verifyBtn.className = 'text-lg font-black px-8 py-3.5 rounded-2xl border-b-4 btn-3d shadow-lg bg-gray-200 border-gray-300 text-gray-400 cursor-not-allowed';
+
+      const food = state.stageTemp.foodList[0];
+      box.innerHTML = `
+        <div class="bg-yellow-50/50 border-4 border-yellow-200 p-6 rounded-[32px] text-center max-w-xs w-full shadow-md">
+          <span class="text-5xl block mb-4 float-item">${food.name.split(' ')[0]}</span>
+          <h4 class="text-xl font-black text-slate-800 mb-4">${food.name.split(' ')[1]}</h4>
+          <div class="flex gap-3 justify-center">
+            <button onclick="sortFoodTo(true)" class="bg-emerald-500 hover:bg-emerald-600 border-emerald-700 text-white font-black text-sm px-4 py-2 rounded-xl border-b-4 btn-3d">
+              🍏 放能量盤
+            </button>
+            <button onclick="sortFoodTo(false)" class="bg-red-400 hover:bg-red-500 border-red-600 text-white font-black text-sm px-4 py-2 rounded-xl border-b-4 btn-3d">
+              ⚠️ 放陷阱區
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function sortFoodTo(toHealthy) {
+      playSound('click');
+      const food = state.stageTemp.foodList.shift();
+
+      if (toHealthy) {
+        state.stageTemp.healthyPlate.push(food);
+        const container = document.getElementById('stage2-plate-healthy');
+        container.innerHTML += `
+          <span class="bg-white border-2 border-green-200 px-3 py-1.5 rounded-2xl font-black text-sm shadow-sm flex items-center gap-1 text-green-800">
+            ${food.name}
+          </span>
+        `;
+      } else {
+        state.stageTemp.unhealthyPlate.push(food);
+        const container = document.getElementById('stage2-plate-unhealthy');
+        container.innerHTML += `
+          <span class="bg-white border-2 border-red-200 px-3 py-1.5 rounded-2xl font-black text-sm shadow-sm flex items-center gap-1 text-red-800">
+            ${food.name}
+          </span>
+        `;
+      }
+      renderStage2Card();
+    }
+
+    function verifyStage2Sorting() {
+      const wrongHealthy = state.stageTemp.healthyPlate.filter(f => !f.healthy).length;
+      const wrongUnhealthy = state.stageTemp.unhealthyPlate.filter(f => f.healthy).length;
+      const totalErrors = wrongHealthy + wrongUnhealthy;
+
+      if (totalErrors === 0) {
+        playSound('correct');
+        state.stageTemp.score += 12;
+        
+        // 分類完成後直接切換進入魔王題
+        document.getElementById('stage2-sort-game').classList.add('hidden');
+        document.getElementById('stage2-boss-game').classList.remove('hidden');
+        renderStage2Boss();
+      } else {
+        playSound('wrong');
+        state.wrongStats['L2_M1']++;
+        localStorage.setItem('happy_food_wrong_stats', JSON.stringify(state.wrongStats));
+        showAlert('分類錯誤', '哎呀！好像有食物進錯盤子了喔。重來一次，仔細分辨吧！', '❌');
+        initStage2();
+      }
+    }
+
+    function renderStage2Boss() {
+      const options = [
+        { text: '冰涼可口的經典可樂', correct: false },
+        { text: '香甜香濃的手搖珍珠奶茶', correct: false },
+        { text: '清澈純淨的溫熱白開水', correct: true }
+      ];
+
+      const box = document.getElementById('stage2-boss-options');
+      box.innerHTML = '';
+      document.getElementById('stage2-boss-explain').classList.add('hidden');
+
+      options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.onclick = () => selectStage2BossAnswer(idx, opt.correct);
+        btn.className = 'w-full text-left p-4 rounded-2xl text-base font-black border-2 border-slate-100 bg-yellow-50/40 hover:bg-yellow-100 active:scale-[0.98] transition-all text-slate-700';
+        btn.innerText = opt.text;
+        box.appendChild(btn);
+      });
+    }
+
+    function selectStage2BossAnswer(idx, isCorrect) {
+      const box = document.getElementById('stage2-boss-options');
+      const buttons = box.children;
+
+      if (isCorrect) {
+        playSound('correct');
+        state.stageTemp.score += 12;
+        buttons[idx].className = 'w-full text-left p-4 rounded-2xl text-base font-black border-2 border-green-500 bg-green-100 text-green-800 flex justify-between items-center';
+        buttons[idx].innerHTML += '<i class="fas fa-check"></i>';
+        document.getElementById('stage2-boss-explain-text').innerText = '🎉 太棒了！白開水是最棒、最健康的水分來源！';
+      } else {
+        playSound('wrong');
+        state.wrongStats['L2_B1']++;
+        localStorage.setItem('happy_food_wrong_stats', JSON.stringify(state.wrongStats));
+
+        buttons[idx].className = 'w-full text-left p-4 rounded-2xl text-base font-black border-2 border-red-500 bg-red-100 text-red-800 flex justify-between items-center';
+        buttons[idx].innerHTML += '<i class="fas fa-times"></i>';
+        buttons[2].className = 'w-full text-left p-4 rounded-2xl text-base font-black border-2 border-green-500 bg-green-50 text-green-800 flex justify-between items-center';
+
+        document.getElementById('stage2-boss-explain-text').innerText = '😭 白開水才是最健康無負擔的選擇喔！';
+      }
+
+      for (let btn of buttons) {
+        btn.disabled = true;
+      }
+
+      document.getElementById('stage2-boss-explain').classList.remove('hidden');
+
+      // 直接自動完成第二關，進入下一關
+      setTimeout(() => {
+        completeStage(1, state.stageTemp.score + 1);
+      }, 1500);
+    }
+  </script>
+
+  <!-- 第三關邏輯：移除下一題按鈕，作答後自動直接前進 -->
+  <script>
+    const stage3Scenarios = [
+      {
+        id: 'L3_Q1',
+        title: '中午學校吃營養午餐，盛裝飯菜時看見不喜歡的紅蘿蔔，你應該：',
+        options: [
+          { text: '叫打菜的同學不准裝，並且將整碗塞滿炸雞。', correct: false, score: 5 },
+          { text: '請打菜同學少盛一點，並跟自己約定會負責把裝的都吃光。', correct: true, score: 12 },
+          { text: '先裝超多，等一下偷偷拿去倒進廚餘桶。', correct: false, score: 0 }
+        ],
+        tip: '「吃多少，盛多少」是基本好習慣。愛惜每份得來不易的食材。'
+      },
+      {
+        id: 'L3_Q2',
+        title: '晚上在家吃飯時，媽媽煮了整桌好菜，但你此時肚子還不餓：',
+        options: [
+          { text: '自己拿著小碟子適量盛盛，不留任何剩菜剩飯在自己碗內。', correct: true, score: 12 },
+          { text: '隨便扒兩口，趁大家不注意倒進垃圾桶。', correct: false, score: 0 },
+          { text: '配合裝個超大碗，結果吃不完剩下一大堆。', correct: false, score: 5 }
+        ],
+        tip: '感恩農夫種植辛苦，吃適量就是最好的珍惜！'
+      }
+    ];
+
+    function initStage3() {
+      state.stageTemp = {
+        currentS: 0,
+        score: 0,
+        answered: false
+      };
+      document.getElementById('stage3-tip-box').classList.add('hidden');
+      document.getElementById('stage3-score-display').innerText = `目前得分: ${state.gameScore}`;
+
+      renderStage3Scenario();
+      goScreen('STAGE3');
+    }
+
+    function renderStage3Scenario() {
+      const idx = state.stageTemp.currentS;
+      const s = stage3Scenarios[idx];
+
+      document.getElementById('stage3-question-title').innerText = `${idx + 1}. ${s.title}`;
+      document.getElementById('stage3-tip-box').classList.add('hidden');
+      state.stageTemp.answered = false;
+
+      const box = document.getElementById('stage3-options-container');
+      box.innerHTML = '';
+
+      s.options.forEach((opt, oIdx) => {
+        const btn = document.createElement('button');
+        btn.onclick = () => selectStage3Answer(oIdx, opt.score, opt.correct);
+        btn.className = 'w-full text-left p-4 rounded-xl border-2 border-white bg-white hover:bg-sky-100/50 hover:border-sky-300 transition-all font-bold text-slate-700 shadow-sm flex justify-between items-center';
+        btn.innerHTML = `<span>${opt.text}</span> <i class="fas fa-chevron-right text-sky-400"></i>`;
+        box.appendChild(btn);
+      });
+    }
+
+    function selectStage3Answer(selectedIdx, score, isCorrect) {
+      if (state.stageTemp.answered) return;
+      state.stageTemp.answered = true;
+
+      const idx = state.stageTemp.currentS;
+      const s = stage3Scenarios[idx];
+      const buttons = document.getElementById('stage3-options-container').children;
+
+      if (isCorrect) {
+        playSound('correct');
+        state.stageTemp.score += score;
+        buttons[selectedIdx].className = 'w-full text-left p-4 rounded-xl border-2 border-green-500 bg-green-100 font-bold text-green-800 shadow-sm flex justify-between items-center';
+        buttons[selectedIdx].innerHTML = `<span>${s.options[selectedIdx].text}</span> <i class="fas fa-check-circle"></i>`;
+      } else {
+        playSound('wrong');
+        state.stageTemp.score += score;
+        state.wrongStats[s.id]++;
+        localStorage.setItem('happy_food_wrong_stats', JSON.stringify(state.wrongStats));
+
+        buttons[selectedIdx].className = 'w-full text-left p-4 rounded-xl border-2 border-red-500 bg-red-100 font-bold text-red-800 shadow-sm flex justify-between items-center';
+        buttons[selectedIdx].innerHTML = `<span>${s.options[selectedIdx].text}</span> <i class="fas fa-times-circle"></i>`;
+
+        s.options.forEach((opt, oIdx) => {
+          if (opt.correct) {
+            buttons[oIdx].className = 'w-full text-left p-4 rounded-xl border-2 border-green-500 bg-green-50 font-bold text-green-800 shadow-sm flex justify-between items-center';
+          }
+        });
+      }
+
+      for (let btn of buttons) {
+        btn.disabled = true;
+      }
+
+      document.getElementById('stage3-tip-text').innerText = s.tip;
+      document.getElementById('stage3-tip-box').classList.remove('hidden');
+
+      // 自動直接進入下一題或下一關
+      setTimeout(() => {
+        if (state.stageTemp.currentS < stage3Scenarios.length - 1) {
+          state.stageTemp.currentS++;
+          renderStage3Scenario();
+        } else {
+          completeStage(2, state.stageTemp.score + 1);
+        }
+      }, 1300);
+    }
+  </script>
+
+  <!-- 第四關邏輯 -->
+  <script>
+    const stage4Questions = [
+      {
+        id: 'L4_Q1',
+        title: '每天吃早餐時，下列哪一種搭配是最佳且最均衡營養的組合？',
+        options: [
+          { text: '巧克力厚片土司 ＋ 冰紅茶', correct: false },
+          { text: '全麥蔬菜起司蛋三明治 ＋ 無糖溫豆漿', correct: true },
+          { text: '大包油炸薯條雞塊 ＋ 可口汽水', correct: false }
+        ]
+      },
+      {
+        id: 'L4_Q2',
+        title: '當你在學校吃午餐，哪一個行為對飲食衛生最有利、最不容易生病？',
+        options: [
+          { text: '吃飯前一定要用肥皂仔細將雙手洗淨，並使用個人洗乾淨的餐具。', correct: true },
+          { text: '直接用手抓飯菜，既快又方便。', correct: false },
+          { text: '把餐具借給感冒流鼻涕的隔壁同學一起吃，展現分享。', correct: false }
+        ]
+      },
+      {
+        id: 'L4_Q3',
+        title: '我們常聽到的「天天五蔬果」，它的真正意涵是指每天要吃：',
+        options: [
+          { text: '總共吃五小口綠色蔬菜即可。', correct: false },
+          { text: '每天至少吃 3 份蔬菜 ＋ 2 份水果。', correct: true },
+          { text: '天天都要吃五種不同的油炸馬鈴薯。', correct: false }
+        ]
+      }
+    ];
+
+    function initStage4() {
+      state.stageTemp = {
+        currentQ: 0,
+        score: 0,
+        timeLeft: 15,
+        timer: null
+      };
+      renderStage4Question();
+      goScreen('STAGE4');
+    }
+
+    function startStage4Timer() {
+      clearInterval(state.stageTemp.timer);
+      state.stageTemp.timeLeft = 15;
+      document.getElementById('stage4-timer').innerText = state.stageTemp.timeLeft;
+
+      state.stageTemp.timer = setInterval(() => {
+        state.stageTemp.timeLeft--;
+        document.getElementById('stage4-timer').innerText = state.stageTemp.timeLeft;
+
+        if (state.stageTemp.timeLeft <= 0) {
+          clearInterval(state.stageTemp.timer);
+          selectStage4Answer(-1, false);
+        }
+      }, 1000);
+    }
+
+    function renderStage4Question() {
+      const idx = state.stageTemp.currentQ;
+      const q = stage4Questions[idx];
+
+      document.getElementById('stage4-question-title').innerText = `${idx + 1}. ${q.title}`;
+
+      const container = document.getElementById('stage4-options-container');
+      container.innerHTML = '';
+
+      q.options.forEach((opt, oIdx) => {
+        const btn = document.createElement('button');
+        btn.onclick = () => selectStage4Answer(oIdx, opt.correct);
+        btn.className = 'w-full text-left p-4 rounded-xl border-2 border-purple-100 bg-purple-50/20 hover:bg-purple-100/40 active:scale-[0.98] transition-all font-bold text-slate-700 shadow-sm';
+        btn.innerText = opt.text;
+        container.appendChild(btn);
+      });
+
+      startStage4Timer();
+    }
+
+    function selectStage4Answer(selectedIdx, isCorrect) {
+      clearInterval(state.stageTemp.timer);
+      const idx = state.stageTemp.currentQ;
+      const q = stage4Questions[idx];
+      const buttons = document.getElementById('stage4-options-container').children;
+
+      if (isCorrect) {
+        playSound('correct');
+        state.stageTemp.score += 8;
+      } else {
+        playSound('wrong');
+        state.wrongStats[q.id]++;
+        localStorage.setItem('happy_food_wrong_stats', JSON.stringify(state.wrongStats));
+      }
+
+      q.options.forEach((opt, oIdx) => {
+        if (opt.correct) {
+          buttons[oIdx].className = 'w-full text-left p-4 rounded-xl border-2 border-green-500 bg-green-100 font-bold text-green-800 shadow-sm';
+        } else if (selectedIdx === oIdx) {
+          buttons[oIdx].className = 'w-full text-left p-4 rounded-xl border-2 border-red-500 bg-red-100 font-bold text-red-800 shadow-sm';
+        }
+      });
+
+      for (let btn of buttons) {
+        btn.disabled = true;
+      }
+
+      setTimeout(() => {
+        if (state.stageTemp.currentQ < stage4Questions.length - 1) {
+          state.stageTemp.currentQ++;
+          renderStage4Question();
+        } else {
+          completeStage(3, state.stageTemp.score + 1);
+        }
+      }, 1500);
+    }
+  </script>
+
+  <script>
+    function renderCertificate() {
+      if (!state.student) return;
+      document.getElementById('cert-class').innerText = state.student.classId;
+      document.getElementById('cert-seat').innerText = state.student.seatNo;
+      document.getElementById('cert-score').innerText = state.gameScore;
+      document.getElementById('cert-time').innerText = formatTime(state.totalTimeSpent);
+    }
+
+    function renderLeaderboard() {
+      const tbody = document.getElementById('leaderboard-table-body');
+      tbody.innerHTML = '';
+
+      const topTen = state.leaderboard.slice(0, 10);
+
+      if (topTen.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400 font-bold">目前尚無挑戰紀錄喔！</td></tr>`;
+        return;
+      }
+
+      topTen.forEach((player, idx) => {
+        let medal = idx + 1;
+        if (idx === 0) medal = '🥇';
+        else if (idx === 1) medal = '🥈';
+        else if (idx === 2) medal = '🥉';
+
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-sky-50 hover:bg-sky-50/40 transition-all font-bold text-slate-700 text-sm sm:text-base';
+        tr.innerHTML = `
+          <td class="p-3.5 text-center font-black text-lg">${medal}</td>
+          <td class="p-3.5">${player.classId} 班</td>
+          <td class="p-3.5">${player.seatNo} 號</td>
+          <td class="p-3.5 text-center font-black text-orange-500 text-lg">${player.score}</td>
+          <td class="p-3.5 text-center text-slate-500">${formatTime(player.time)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+  </script>
+
+  <script>
+    function showTeacherLogin() {
+      document.getElementById('teacher-login-box').classList.remove('hidden');
+      document.getElementById('teacher-dashboard').classList.add('hidden');
+      document.getElementById('teacher-password').value = '';
+    }
+
+    function verifyTeacherPassword() {
+      const pswd = document.getElementById('teacher-password').value;
+      if (pswd === '1234') {
+        playSound('correct');
+        state.teacherLoggedIn = true;
+        showTeacherDashboard();
+      } else {
+        playSound('wrong');
+        showAlert('驗證失敗', '密碼不正確！（預設密碼請輸入：1234）', '❌');
+      }
+    }
+
+    function showTeacherDashboard() {
+      document.getElementById('teacher-login-box').classList.add('hidden');
+      document.getElementById('teacher-dashboard').classList.remove('hidden');
+
+      const savedSheet = localStorage.getItem('happy_food_sheet_url') || '';
+      document.getElementById('sheet-api-input').value = savedSheet;
+
+      const count = state.leaderboard.length;
+      document.getElementById('stat-count').innerText = `${count} 人`;
+      document.getElementById('teacher-list-count').innerText = `${count} 筆`;
+
+      if (count > 0) {
+        const totalScore = state.leaderboard.reduce((sum, player) => sum + player.score, 0);
+        const totalTime = state.leaderboard.reduce((sum, player) => sum + player.time, 0);
+
+        document.getElementById('stat-avg').innerText = `${Math.round(totalScore / count)} 分`;
+        document.getElementById('stat-time').innerText = `${Math.round(totalTime / count)} 秒`;
+      } else {
+        document.getElementById('stat-avg').innerText = '0 分';
+        document.getElementById('stat-time').innerText = '0 秒';
+      }
+
+      const listBody = document.getElementById('teacher-table-body');
+      listBody.innerHTML = '';
+
+      if (count === 0) {
+        listBody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400 font-bold">目前無學生挑戰資料</td></tr>`;
+      } else {
+        state.leaderboard.forEach(row => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-b border-slate-50 hover:bg-slate-50 font-medium text-slate-700';
+          const progressCount = row.stages.filter(Boolean).length;
+          
+          tr.innerHTML = `
+            <td class="p-3 font-semibold text-slate-900">${row.classId}</td>
+            <td class="p-3 font-bold">${row.seatNo}</td>
+            <td class="p-3 text-center">
+              <span class="bg-green-100 text-green-800 text-xs px-2.5 py-0.5 rounded-full font-black">${progressCount}/4 通關</span>
+            </td>
+            <td class="p-3 text-center font-black text-orange-500">${row.score}</td>
+            <td class="p-3 text-center text-slate-500">${formatTime(row.time)}</td>
+          `;
+          listBody.appendChild(tr);
+        });
+      }
+
+      renderTeacherChart();
+    }
+
+    function renderTeacherChart() {
+      const container = document.getElementById('teacher-chart-container');
+      container.innerHTML = '';
+
+      const items = [
+        { label: '第一關：餐桌講話禮儀', key: 'L1_Q1' },
+        { label: '第一關：偏食與蔬菜對應', key: 'L1_Q2' },
+        { label: '第二關：白開水魔王題', key: 'L2_B1' },
+        { label: '第三關：學校午餐廚餘抉擇', key: 'L3_Q1' },
+        { label: '第三關：家庭晚餐剩菜抉擇', key: 'L3_Q2' },
+        { label: '第四關：健康早餐完美搭配', key: 'L4_Q1' },
+        { label: '第四關：餐前洗手與個人餐具', key: 'L4_Q2' },
+        { label: '第四關：天天五蔬果真意', key: 'L4_Q3' }
+      ];
+
+      items.forEach(item => {
+        const count = state.wrongStats[item.key] || 0;
+        const percent = Math.min((count / 10) * 100, 100);
+        
+        const row = document.createElement('div');
+        row.className = 'bg-white p-3 rounded-xl border border-slate-100 shadow-sm';
+        row.innerHTML = `
+          <div class="flex justify-between text-xs sm:text-sm font-bold text-slate-600 mb-1.5">
+            <span>${item.label}</span>
+            <span class="text-red-500 font-black">${count} 人答錯</span>
+          </div>
+          <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+            <div class="bg-red-400 h-full rounded-full transition-all duration-500" style="width: ${percent}%;"></div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function logoutTeacher() {
+      playSound('click');
+      state.teacherLoggedIn = false;
+      goScreen('HOME');
+    }
+
+    function saveGoogleSheetUrl() {
+      const url = document.getElementById('sheet-api-input').value.trim();
+      state.googleSheetUrl = url;
+      localStorage.setItem('happy_food_sheet_url', url);
+      showAlert('儲存完成', '雲端試算表 Web 網址設定已更新！', '💾');
+    }
+
+    function clearLeaderboard() {
+      showConfirm('警告：清除全部紀錄', '這將會刪除本瀏覽器端所有學生的挑戰數據與排行榜，確定嗎？', () => {
+        state.leaderboard = [];
+        localStorage.setItem('happy_food_leaderboard', JSON.stringify([]));
+
+        state.wrongStats = {
+          'L1_Q1': 0, 'L1_Q2': 0,
+          'L2_M1': 0, 'L2_B1': 0,
+          'L3_Q1': 0, 'L3_Q2': 0,
+          'L4_Q1': 0, 'L4_Q2': 0, 'L4_Q3': 0
+        };
+        localStorage.setItem('happy_food_wrong_stats', JSON.stringify(state.wrongStats));
+
+        showAlert('清除完畢', '資料庫已完全清空重置。', '🧹');
+        showTeacherDashboard();
+      });
+    }
+
+    function simulateMockStudents() {
+      const mockClasses = ['301', '302', '303', '304', '305'];
+
+      for (let i = 0; i < 5; i++) {
+        const randClass = mockClasses[Math.floor(Math.random() * mockClasses.length)];
+        const randSeat = String(Math.floor(Math.random() * 30) + 1).padStart(2, '0');
+        const randScore = [100, 95, 90, 85, 80, 75][Math.floor(Math.random() * 6)];
+        const randTime = Math.floor(Math.random() * 90) + 110;
+
+        const record = {
+          classId: randClass,
+          seatNo: randSeat,
+          score: randScore,
+          time: randTime,
+          stages: [true, true, true, true]
+        };
+
+        state.leaderboard.push(record);
+
+        if (randScore < 100) {
+          const keys = ['L1_Q1', 'L1_Q2', 'L2_B1', 'L3_Q1', 'L3_Q2', 'L4_Q1', 'L4_Q2', 'L4_Q3'];
+          const randKey = keys[Math.floor(Math.random() * keys.length)];
+          state.wrongStats[randKey]++;
+        }
+      }
+
+      state.leaderboard.sort((a, b) => b.score - a.score || a.time - b.time);
+      localStorage.setItem('happy_food_leaderboard', JSON.stringify(state.leaderboard));
+      localStorage.setItem('happy_food_wrong_stats', JSON.stringify(state.wrongStats));
+
+      playSound('win');
+      showAlert('生成成功！', '已自動生成 5 筆學生完成數據！', '🧪');
+      showTeacherDashboard();
+    }
+
+    function exportLeaderboardCSV() {
+      if (state.leaderboard.length === 0) {
+        showAlert('匯出失敗', '目前沒有任何資料可供匯出喔！', '❌');
+        return;
+      }
+
+      playSound('click');
+      let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+      csvContent += "班級,座號,總得分,挑戰總秒數,通關狀態\n";
+
+      state.leaderboard.forEach(row => {
+        const stagesPassed = row.stages.filter(Boolean).length;
+        const line = [
+          row.classId,
+          row.seatNo,
+          row.score,
+          row.time,
+          `${stagesPassed}/4 通關`
+        ].join(",");
+        csvContent += line + "\n";
+      });
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `食在幸福_學生成績單_${new Date().toLocaleDateString()}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+
+  <footer class="text-center py-6 text-slate-400 font-bold text-xs border-t border-slate-100 bg-white">
+    <p>© 2026 食在幸福｜國小專用線上飲食冒險系統</p>
+    <p class="mt-1 text-slate-300">完全適合 iPad 班級平板、校園大螢幕與手機自適應</p>
+  </footer>
+
+</body>
+</html>
