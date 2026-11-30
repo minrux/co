@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Super fun3~4review</title>
+<style>
+  :root { --bg: #0b0d1f; --card: rgba(20, 25, 52, 0.85); --pri: #a78bfa; --pri-d: #7c3aed; --sec: #38bdf8; --acc: #fbbf24; --txt: #f1f5f9; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 720px; margin: 20px auto; padding: 15px; background: radial-gradient(ellipse at top, #1e1b4b 0%, #090a16 100%); color: var(--txt); min-height: 95vh; position: relative; overflow-x: hidden; }
+  body::before { content: ""; position: fixed; inset: 0; background-image: radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 80px 120px, #e0e7ff, transparent), radial-gradient(2px 2px at 160px 70px, #fde68a, transparent), radial-gradient(1px 1px at 240px 180px, #fff, transparent), radial-gradient(1.5px 1.5px at 310px 40px, #bae6fd, transparent); background-size: 350px 250px; opacity: 0.45; pointer-events: none; z-index: -1; }
+  .card { background: var(--card); backdrop-filter: blur(12px); padding: 26px; border-radius: 24px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(167, 139, 250, 0.25); position: relative; }
+  h2 { margin-top: 0; background: linear-gradient(90deg, #c4b5fd, #7dd3fc, #fde68a); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-align: center; letter-spacing: 1px; }
+  .nav-admin { position: absolute; top: 18px; right: 20px; background: rgba(167, 139, 250, 0.15); border: 1px solid rgba(167, 139, 250, 0.4); color: #ddd6fe; padding: 6px 12px; border-radius: 20px; font-size: 0.85em; font-weight: bold; cursor: pointer; }
+  .nav-admin:hover { background: var(--pri); color: #0f172a; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin: 15px 0; font-weight: bold; font-size: 0.95em; color: #cbd5e1; flex-wrap: wrap; gap: 6px; }
+  .badge { background: linear-gradient(135deg, #6366f1, #a855f7); color: #fff; padding: 5px 12px; border-radius: 20px; font-size: 0.82em; box-shadow: 0 0 12px rgba(168, 85, 247, 0.45); }
+  .badge-unit { background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.5); color: #7dd3fc; }
+  .q-text { font-size: 1.2em; margin: 20px 0; line-height: 1.6; white-space: pre-line; font-weight: 600; color: #f8fafc; }
+  .opts { display: grid; gap: 12px; }
+  button { padding: 14px 18px; font-size: 1.05em; border: 1.5px solid rgba(148, 163, 184, 0.25); border-radius: 16px; background: rgba(30, 41, 59, 0.7); color: var(--txt); cursor: pointer; text-align: left; transition: all 0.2s; font-weight: 500; }
+  button:hover:not(:disabled) { border-color: var(--pri); background: rgba(99, 102, 241, 0.2); transform: translateY(-2px); box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2); }
+  button.correct { background: rgba(16, 185, 129, 0.25); border-color: #34d399; color: #a7f3d0; font-weight: bold; }
+  button.wrong { background: rgba(244, 63, 94, 0.25); border-color: #fb7185; color: #fecdd3; }
+  input[type="text"], select { width: 100%; box-sizing: border-box; padding: 12px 14px; font-size: 1.05em; border: 1.5px solid rgba(167, 139, 250, 0.4); border-radius: 16px; margin-bottom: 12px; outline: none; background: rgba(15, 23, 42, 0.85); color: #fff; font-family: inherit; }
+  input[type="text"]:focus, select:focus { border-color: var(--sec); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
+  .btn-main { background: linear-gradient(135deg, #6366f1, #a855f7); color: #fff; border: none; text-align: center; width: 100%; font-weight: bold; margin-top: 14px; border-radius: 18px; box-shadow: 0 4px 16px rgba(139, 92, 246, 0.4); }
+  .btn-main:hover:not(:disabled) { background: linear-gradient(135deg, #4f46e5, #9333ea); transform: translateY(-2px); }
+  .btn-review { background: linear-gradient(135deg, #f59e0b, #ec4899); color: #fff; border: none; text-align: center; width: 100%; font-weight: bold; margin-top: 10px; border-radius: 18px; box-shadow: 0 4px 16px rgba(236, 72, 153, 0.35); }
+  .btn-audio { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc; display: inline-block; width: auto; margin-bottom: 12px; border-radius: 20px; font-weight: bold; }
+  .unit-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+  .unit-tab { text-align: center; padding: 12px 8px; border-radius: 14px; font-size: 0.95em; font-weight: bold; }
+  .unit-tab.active { background: linear-gradient(135deg, #38bdf8, #818cf8); color: #0f172a; border-color: transparent; box-shadow: 0 0 14px rgba(56, 189, 248, 0.4); }
+  .feedback { margin-top: 16px; padding: 14px; border-radius: 16px; display: none; line-height: 1.5; font-size: 0.98em; }
+  .fb-ok { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4); }
+  .fb-no { background: rgba(244, 63, 94, 0.18); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.4); }
+  .summary-item { border-bottom: 1px dashed rgba(148, 163, 184, 0.25); padding: 12px 0; font-size: 0.95em; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 15px 0; }
+  .stat-box { background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(167, 139, 250, 0.3); border-radius: 16px; padding: 12px; text-align: center; }
+  .stat-num { font-size: 1.5em; font-weight: bold; color: var(--sec); }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.9em; }
+  th, td { padding: 10px; border-bottom: 1px solid rgba(148, 163, 184, 0.2); text-align: left; }
+  th { background: rgba(99, 102, 241, 0.2); color: #c4b5fd; }
+  .tag-err { background: rgba(244, 63, 94, 0.25); color: #fda4af; padding: 2px 8px; border-radius: 10px; font-size: 0.85em; display: inline-block; margin: 2px; border: 1px solid rgba(251, 113, 133, 0.3); }
+  .sync-bar { font-size: 0.82em; text-align: center; color: #7dd3fc; margin-bottom: 10px; }
+  .menu-card { background: rgba(15, 23, 42, 0.78); border: 1.5px solid rgba(56, 189, 248, 0.45); border-radius: 16px; padding: 14px; margin-bottom: 16px; font-size: 0.94em; line-height: 1.65; color: #e2e8f0; }
+  .menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .menu-col { background: rgba(30, 41, 59, 0.7); padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(167, 139, 250, 0.2); }
+</style>
+</head>
+<body>
+<div class="card" id="app"></div>
+<script>
+const words = [
+  {en:"eggs", zh:"蛋（複數）", u:"U3"}, {en:"oranges", zh:"柳橙（複數）", u:"U3"}, {en:"strawberries", zh:"草莓（複數）", u:"U3"},
+  {en:"watermelons", zh:"西瓜（複數）", u:"U3"}, {en:"cookies", zh:"餅乾（複數）", u:"U3"}, {en:"hamburgers", zh:"漢堡（複數）", u:"U3"},
+  {en:"hot dogs", zh:"熱狗（複數）", u:"U3"}, {en:"sandwiches", zh:"三明治（複數）", u:"U3"}, {en:"how many", zh:"幾個", u:"U3"},
+  {en:"need", zh:"需要", u:"U3"}, {en:"how much", zh:"多少錢", u:"U3"}, {en:"dollar", zh:"元（貨幣單位）", u:"U3"},
+  {en:"hundred", zh:"百（數字）", u:"U3"}, {en:"cry", zh:"哭", u:"U3"}, {en:"fly", zh:"飛", u:"U3"},
+  {en:"sky", zh:"天空", u:"U3"}, {en:"spy", zh:"間諜", u:"U3"}, {en:"baby", zh:"嬰兒", u:"U3"},
+  {en:"happy", zh:"快樂的", u:"U3"}, {en:"jelly", zh:"果凍", u:"U3"}, {en:"kitty", zh:"小貓", u:"U3"},
+  {en:"already", zh:"已經", u:"U3"}, {en:"work", zh:"工作", u:"U3"}, {en:"sugar content", zh:"含糖量", u:"U3"},
+  {en:"free-range", zh:"人道放養", u:"U3"}, {en:"free sample", zh:"免費試吃品", u:"U3"},
+  {en:"breakfast", zh:"早餐", u:"U4"}, {en:"lunch", zh:"午餐", u:"U4"}, {en:"dinner", zh:"晚餐", u:"U4"},
+  {en:"rice", zh:"米飯", u:"U4"}, {en:"soup", zh:"湯", u:"U4"}, {en:"noodles", zh:"麵", u:"U4"},
+  {en:"bread", zh:"麵包", u:"U4"}, {en:"chicken", zh:"雞肉", u:"U4"}, {en:"would like", zh:"想要", u:"U4"},
+  {en:"coin", zh:"硬幣", u:"U4"}, {en:"noise", zh:"噪音", u:"U4"}, {en:"oil", zh:"油", u:"U4"},
+  {en:"point", zh:"指", u:"U4"}, {en:"boy", zh:"男孩", u:"U4"}, {en:"soybean", zh:"黃豆", u:"U4"},
+  {en:"toy", zh:"玩具", u:"U4"}, {en:"invite", zh:"邀請", u:"U4"}, {en:"zone", zh:"區域", u:"U4"},
+  {en:"avoid", zh:"避免", u:"U4"}, {en:"organic", zh:"有機的", u:"U4"}, {en:"animal-friendly", zh:"動物友善", u:"U4"},
+  {en:"choose", zh:"選擇", u:"U4"}, {en:"base", zh:"基底食材", u:"U4"}, {en:"add-on", zh:"配料", u:"U4"}, {en:"clerk", zh:"店員", u:"U4"}
+];
+
+const phonicsBank = [
+  {u:"U3", q:"[Phonics -y] 下列哪一個單字的字尾 y 發音與「sky」相同（發 /aɪ/ 音）？", a:"cry", opts:["cry","baby","happy","jelly"], exp:"cry、fly、sky、spy 的字尾 y 發長母音 /aɪ/；baby、happy、jelly 發 /i/ 音。"},
+  {u:"U3", q:"[Phonics -y] 下列哪一個單字的字尾 y 發音與「kitty」相同（發 /i/ 音）？", a:"happy", opts:["happy","fly","spy","cry"], exp:"baby、happy、jelly、kitty 的字尾 y 發 /i/ 音。"},
+  {
+    u:"U3", q:"[Phonics 韻文閱讀] 請閱讀短文並回答：What does Spy Cody like to eat?",
+    visual:`<div class="menu-card"><strong style="color:#fde68a;">📖 閱讀短文：</strong><br>This is Spy Cody.<br>He likes to eat jelly.<br>Cody sees a baby.<br>She doesn't look happy.<br>"Don't cry, little baby. We can find your mommy."</div>`,
+    a:"jelly", opts:["jelly","cookies","bread","chicken"], exp:"短文第二句明確提到：He likes to eat jelly.（他喜歡吃果凍。）"
+  },
+  {u:"U4", q:"[Phonics oi/oy] 韻文「Roy goes to buy a toy.」中，toy 的發音母音與下列何者相同？", a:"coin", opts:["coin","nose","seal","Ray"], exp:"oi 與 oy 皆發雙母音 /ɔɪ/，如 coin、noise、oil、point、boy、toy。"},
+  {
+    u:"U4", q:"[Phonics 韻文閱讀] 請閱讀短文並回答：What does Roy point at?",
+    visual:`<div class="menu-card"><strong style="color:#fde68a;">📖 閱讀短文：</strong><br>The boy is Roy. He has lots of coins.<br>Roy goes to buy a toy.<br>He invites his friends to join.<br>What is that noise? Roy points at the toy.</div>`,
+    a:"the toy", opts:["the toy","the coin","his friends","the soybean"], exp:"短文最後一句：Roy points at the toy.（Roy 指著那個玩具。）"
+  }
+];
+
+const grammarBank = [
+  {u:"U3", q:"A: ______ eggs does she need?\nB: She needs ten eggs.", a:"How many", opts:["How many","How much","What would","Where"], exp:"詢問可數名詞「幾個」用 How many。"},
+  {u:"U3", q:"A: ______ is the hot dog?\nB: It's fifty-five dollars.", a:"How much", opts:["How much","How many","What","Who"], exp:"詢問價格「多少錢」用 How much。"},
+  {u:"U3", q:"A: How many sandwiches ______ he need?\nB: He ______ five sandwiches.", a:"does / needs", opts:["does / needs","do / need","does / need","do / needs"], exp:"主詞 he 為第三人稱單數，助動詞用 does，肯定句動詞加 s 變 needs。"},
+  {u:"U3", q:"A: How much ______ the cookies?\nB: ______ one hundred dollars.", a:"are / They're", opts:["are / They're","is / It's","are / It's","is / They're"], exp:"cookies 為複數，be 動詞用 are，回答代名詞用 They're。"},
+  {u:"U3", q:"下列哪一個食物單字的複數變化「正確」？", a:"strawberries", opts:["strawberries","strawberrys","sandwichs","cookys"], exp:"字尾為子音 + y 時，去 y 加 ies（strawberry → strawberries）。"},
+  {u:"U3", q:"A: How much are the watermelons?\nB: They're ______ dollars. (200)", a:"two hundred", opts:["two hundred","two hundreds","hundreds","two hundred of"], exp:"表示整數「兩百」用 two hundred，hundred 不加 s。"},
+  {u:"U4", q:"A: What ______ she like for breakfast?\nB: She ______ like some bread.", a:"would / would", opts:["would / would","does / would","would / does","is / would"], exp:"詢問與回答「想要吃什麼」固定使用助動詞 would，無人稱單複數變化。"},
+  {u:"U4", q:"A: Would you like some rice for lunch?\nB: ______, thank you. I would like some noodles.", a:"No", opts:["No","Yes","Sure","OK"], exp:"後方接 thank you 且改點麵條，代表婉拒，應選 No, thank you.。"},
+  {u:"U4", q:"A: Would you like some soup for dinner?\nB: ______, please.", a:"Yes", opts:["Yes","No","Not","Don't"], exp:"後方接 please 代表接受邀請，應選 Yes, please.。"},
+  {u:"U4", q:"A: What would you like ______ lunch?\nB: I would like some chicken and rice.", a:"for", opts:["for","to","in","on"], exp:"三餐前面搭配介系詞 for（for breakfast / lunch / dinner）。"}
+];
+
+const pokeMenuHtml = `
+<div class="menu-card">
+  <div style="color:#fde68a;font-weight:bold;text-align:center;">🥗 Poke Bowl 夏威夷蓋飯點餐對話與價目表</div>
+  <div style="margin:8px 0;padding:8px;background:rgba(30,41,59,0.6);border-radius:10px;font-size:0.9em;">
+    <strong>Clerk:</strong> Would you like a Poke Bowl for lunch? Please choose 1 base and 3 add-ons.<br>
+    <strong>Steve:</strong> Sounds cool. I would like some <u>rice</u> for the base. And I would like an <u>egg</u>, some <u>chicken</u>, and <u>vegetables</u>.<br>
+    <strong>Clerk:</strong> Would you like some soup?<br>
+    <strong>Steve:</strong> Yes, I would like some <u>soup</u> and <u>one cookie</u>, please.
+  </div>
+  <div class="menu-grid">
+    <div class="menu-col"><strong style="color:#7dd3fc;">Base 基底</strong><br>🍚 rice $15<br>🍜 noodles $20<br>🍞 bread $10</div>
+    <div class="menu-col"><strong style="color:#a7f3d0;">Add-on 配料</strong><br>🥚 egg $20<br>🍗 chicken $45<br>🐟 fish $60<br>🍊 oranges $25<br>🍓 strawberries $35<br>🥬 vegetables $25</div>
+    <div class="menu-col"><strong style="color:#f9a8d4;">Others 其他</strong><br>🍲 soup $50<br>🍰 cake $45<br>🍪 cookie $25<br>🥪 sandwich $80</div>
+  </div>
+</div>`;
+
+const readingBank = [
+  {
+    u:"U3", q:"[情境對話填空] 請根據上方對話與提示，選出農夫最合理的回答：",
+    visual:`<div class="menu-card"><strong style="color:#fde68a;">🛒 農夫市集對話：</strong><br><strong>Mom:</strong> I need some eggs for making sandwiches.<br><strong>Girl:</strong> Mom, how many eggs do you need?<br><strong>Mom:</strong> I need 20 eggs. Excuse me. How much are they?<br><strong>Farmer:</strong> ____________</div>`,
+    a:"They're 200 dollars.", opts:["They're 200 dollars.","It's 80 dollars.","They're 120 dollars.","It's 200 dollars."], exp:"20 顆蛋為複數（they），回答價格用 They're 200 dollars."
+  },
+  {
+    u:"U3", q:"[情境對話填空] 請根據上方對話語氣，選出 Alan 最合理的回答：",
+    visual:`<div class="menu-card"><strong style="color:#fde68a;">🍉 農夫市集對話：</strong><br><strong>Mom:</strong> A watermelon! We can buy one and make juice at home.<br><strong>Girl:</strong> How much is it, Alan?<br><strong>Alan:</strong> ____________</div>`,
+    a:"It's 80 dollars. It's on sale.", opts:["It's 80 dollars. It's on sale.","They're 80 dollars.","They're 200 dollars.","Yes, please."], exp:"一顆西瓜為單數（it），回答價格用 It's 80 dollars. It's on sale."
+  },
+  {
+    u:"U4", q:"[閱讀理解] 請根據上方對話回答：Why is Mike hungry on the farm?",
+    visual:`<div class="menu-card"><strong style="color:#fde68a;">📖 農場對話：</strong><br><strong>Mike:</strong> Oh, I'm late. Everyone is already working on the farm.<br><strong>Girl:</strong> Are you OK, Mike?<br><strong>Mike:</strong> Sorry, I'm just hungry. I have no time for breakfast.<br><strong>Boy:</strong> What would you like for breakfast, Mike?</div>`,
+    a:"He has no time for breakfast.", opts:["He has no time for breakfast.","He doesn't like cake.","The food is too expensive.","He wants to eat dinner."], exp:"對話中 Mike 說：Sorry, I'm just hungry. I have no time for breakfast."
+  },
+  {
+    u:"U4", q:"[閱讀理解] 請根據上方健康飲食分類表回答：「Green zone foods」代表什麼意思？",
+    visual:`<div class="menu-card"><strong style="color:#fde68a;">🚦 食物健康紅綠燈分類表：</strong><br>🟢 <strong>Green zone (Eat more):</strong> milk, eggs, bananas, apples, healthy sandwiches — <em>"Green zone foods are healthy. We can eat more."</em><br>🟡 <strong>Yellow zone (Not too much):</strong> chocolate milk, buns, dumplings<br>🔴 <strong>Red zone (Try to avoid):</strong> cola, fried chicken, hot dogs, cake</div>`,
+    a:"健康的食物，可以多吃 (Eat more)", opts:["健康的食物，可以多吃 (Eat more)","含糖量太高的食物","盡量避免吃的食物 (Try to avoid)","免費試吃的食物"], exp:"綠燈區標示：Green zone foods are healthy. We can eat more."
+  },
+  {
+    u:"U4", q:"[閱讀理解] 請根據上方短文回答：What does \"organic\" mean in the reading?",
+    visual:`<div class="menu-card"><strong style="color:#fde68a;">🌱 有機食物短文：</strong><br>What would you like to eat today? How about something <strong>organic</strong>? We can see it at the supermarket. It means good for people, animals, and the earth.</div>`,
+    a:"Good for people, animals, and the earth.", opts:["Good for people, animals, and the earth.","It can count all the watermelons.","It is a kind of fast food.","It is too sweet to eat."], exp:"短文最後一句說明：It means good for people, animals, and the earth."
+  },
+  {
+    u:"U4", q:"[閱讀理解] 請根據上方 Poke Bowl 對話回答：Steve 點了什麼作為基底 (Base)？",
+    visual: pokeMenuHtml,
+    a:"rice", opts:["rice","noodles","bread","soup"], exp:"Steve 說：I would like some rice for the base."
+  },
+  {
+    u:"U4", q:"[閱讀理解] 請根據上方 Poke Bowl 對話回答：Steve 點了哪三種配料 (add-ons)？",
+    visual: pokeMenuHtml,
+    a:"an egg, chicken, and vegetables", opts:["an egg, chicken, and vegetables","fish, oranges, and strawberries","soup and cookies","bread and apple juice"], exp:"Steve 說：I would like an egg, some chicken, and vegetables."
+  },
+  {
+    u:"U4", q:"[閱讀與計算] 請根據上方對話與價目表計算：Steve 的午餐總共多少錢？",
+    visual: pokeMenuHtml,
+    a:"NT$180", opts:["NT$180","NT$155","NT$165","NT$200"], exp:"rice($15) + egg($20) + chicken($45) + vegetables($25) + soup($50) + 1 cookie($25) = NT$180。"
+  }
+];
+
+const reorderBank = [
+  {u:"U3", zh:"你需要幾顆蛋？", ans:"How many eggs do you need?", parts:["How many","eggs","do","you","need?"]},
+  {u:"U3", zh:"她需要十顆蛋。", ans:"She needs ten eggs.", parts:["She","needs","ten","eggs."]},
+  {u:"U3", zh:"這個熱狗多少錢？", ans:"How much is the hot dog?", parts:["How much","is","the","hot dog?"]},
+  {u:"U3", zh:"這些餅乾多少錢？", ans:"How much are the cookies?", parts:["How much","are","the","cookies?"]},
+  {u:"U3", zh:"它們是一百元。", ans:"They're one hundred dollars.", parts:["They're","one hundred","dollars."]},
+  {u:"U4", zh:"你早餐想吃什麼？", ans:"What would you like for breakfast?", parts:["What","would","you","like","for breakfast?"]},
+  {u:"U4", zh:"我想吃一些麵包。", ans:"I would like some bread.", parts:["I","would like","some","bread."]},
+  {u:"U4", zh:"你午餐想吃點米飯嗎？", ans:"Would you like some rice for lunch?", parts:["Would","you","like","some rice","for lunch?"]},
+  {u:"U4", zh:"你的早餐裡有太多糖了。", ans:"There's too much sugar in your breakfast.", parts:["There's","too much","sugar","in your breakfast."]},
+  {u:"U4", zh:"請選擇一種基底和三種配料。", ans:"Please choose 1 base and 3 add-ons.", parts:["Please","choose","1 base","and","3 add-ons."]}
+];
+
+const UNIT_NAMES = { ALL: "總單元 (U3+U4)", U3: "Unit 3 (數量與價格)", U4: "Unit 4 (餐點與點餐)" };
+const DB_KEY = 'superfun34_records';
+const WRONG_KEY = 'superfun34_wrong_bank';
+const GAS_KEY = 'superfun34_gas_url';
+let quiz = [], idx = 0, score = 0, history = [], selectedWords = [], studentName = '', selectedUnit = 'ALL', isReviewMode = false, selectedStuFilter = 'ALL';
+
+function getGasUrl() { return localStorage.getItem(GAS_KEY) || ''; }
+function getRecords() { return JSON.parse(localStorage.getItem(DB_KEY) || '[]'); }
+function saveRecord(rec) {
+  const list = getRecords();
+  list.unshift(rec);
+  localStorage.setItem(DB_KEY, JSON.stringify(list));
+  syncToCloud(rec);
+}
+function getWrongBank() { return JSON.parse(localStorage.getItem(WRONG_KEY) || '{}'); }
+function updateWrongBank(name, item, isOk) {
+  const db = getWrongBank();
+  if (!db[name]) db[name] = [];
+  const key = item.q + '|' + item.a;
+  if (!isOk) {
+    if (!db[name].some(x => (x.q + '|' + x.a) === key)) db[name].push(item);
+  } else {
+    db[name] = db[name].filter(x => (x.q + '|' + x.a) !== key);
+  }
+  localStorage.setItem(WRONG_KEY, JSON.stringify(db));
+}
+function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+function speak(text) {
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-US';
+  u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+
+async function syncToCloud(rec) {
+  const url = getGasUrl();
+  if (!url) return;
+  const statusEl = document.getElementById('syncStatus');
+  if (statusEl) statusEl.textContent = '☁️ 正在同步成績至雲端...';
+  try {
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'save', record: rec, wrongBank: getWrongBank()[rec.name] || [] })
+    });
+    if (statusEl) statusEl.textContent = '✅ 成績與錯題已同步至雲端試算表！';
+  } catch (e) {
+    if (statusEl) statusEl.textContent = '⚠️ 雲端同步失敗（已儲存在本機）';
+  }
+}
+
+async function pullCloudData() {
+  const url = getGasUrl();
+  if (!url) return alert('請先設定 Google Apps Script 網址！');
+  try {
+    const res = await fetch(url + '?action=get');
+    const data = await res.json();
+    if (data.records) localStorage.setItem(DB_KEY, JSON.stringify(data.records));
+    if (data.wrongBanks) localStorage.setItem(WRONG_KEY, JSON.stringify(data.wrongBanks));
+    alert('☁️ 已從雲端同步最新全班成績與錯題庫！');
+    renderAdminDashboard();
+  } catch (e) {
+    alert('讀取雲端資料失敗，請確認 GAS 網址與權限設定（須設為「任何人」皆可存取）。');
+  }
+}
+
+function selectUnit(u) {
+  selectedUnit = u;
+  showHome();
+}
+
+function getFilteredWrongs(name) {
+  const list = (getWrongBank()[name] || []);
+  return selectedUnit === 'ALL' ? list : list.filter(x => x.u === selectedUnit);
+}
+
+function showHome() {
+  const stuWrongs = studentName ? getFilteredWrongs(studentName).length : 0;
+  const hasCloud = !!getGasUrl();
+  document.getElementById('app').innerHTML = `
+    <button class="nav-admin" onclick="showAdmin()">🔭 教師後台</button>
+    <h2>✨ Super fun3~4review 🌌</h2>
+    <p style="text-align:center;color:#94a3b8;margin-bottom:6px;">Unit 3 & Unit 4 單字・Phonics・閱讀・句型文法（每次 20 題）</p>
+    <div class="sync-bar">${hasCloud ? '☁️ 雲端成績同步已連線' : '📱 本機記憶模式（可至後台開啟雲端同步）'}</div>
+    <div style="margin:18px 0;">
+      <label style="font-weight:bold;display:block;margin-bottom:8px;color:#fde68a;">📚 1. 請選擇練習單元：</label>
+      <div class="unit-tabs">
+        <button type="button" class="unit-tab ${selectedUnit==='U3'?'active':''}" onclick="selectUnit('U3')">📘 Unit 3<br><span style="font-size:0.8em;font-weight:normal;">數量與價格</span></button>
+        <button type="button" class="unit-tab ${selectedUnit==='U4'?'active':''}" onclick="selectUnit('U4')">📗 Unit 4<br><span style="font-size:0.8em;font-weight:normal;">餐點與點餐</span></button>
+        <button type="button" class="unit-tab ${selectedUnit==='ALL'?'active':''}" onclick="selectUnit('ALL')">🌟 總單元<br><span style="font-size:0.8em;font-weight:normal;">U3 + U4 綜合</span></button>
+      </div>
+      <label style="font-weight:bold;display:block;margin-bottom:8px;color:#e2e8f0;">🪐 2. 請輸入座號或姓名：</label>
+      <input type="text" id="stuName" placeholder="例如：501 王小明" value="${studentName}" oninput="checkStuWrong()">
+      <div id="reviewArea">${stuWrongs > 0 ? `<button class="btn-review" onclick="startQuiz(true)">🌠 優先複習【${UNIT_NAMES[selectedUnit]}】錯題（累積 ${stuWrongs} 題）</button>` : ''}</div>
+      <button class="btn-main" onclick="startQuiz(false)">🚀 開始【${UNIT_NAMES[selectedUnit]}】20 題挑戰</button>
+    </div>
+  `;
+}
+
+function checkStuWrong() {
+  const val = document.getElementById('stuName').value.trim();
+  const cnt = val ? getFilteredWrongs(val).length : 0;
+  document.getElementById('reviewArea').innerHTML = cnt > 0
+    ? `<button class="btn-review" onclick="startQuiz(true)">🌠 優先複習【${UNIT_NAMES[selectedUnit]}】錯題（累積 ${cnt} 題）</button>`
+    : '';
+}
+
+function startQuiz(review) {
+  const inp = document.getElementById('stuName');
+  studentName = inp ? inp.value.trim() : studentName;
+  if (!studentName) { alert('請先輸入座號或姓名喔！'); return; }
+  isReviewMode = review;
+  generateQuiz();
+}
+
+function buildRandomPool(count) {
+  let pool = [];
+  const fWords = selectedUnit === 'ALL' ? words : words.filter(w => w.u === selectedUnit);
+  const fPhonics = selectedUnit === 'ALL' ? phonicsBank : phonicsBank.filter(p => p.u === selectedUnit);
+  const fGrammar = selectedUnit === 'ALL' ? grammarBank : grammarBank.filter(g => g.u === selectedUnit);
+  const fReading = selectedUnit === 'ALL' ? readingBank : readingBank.filter(r => r.u === selectedUnit);
+  const fReorder = selectedUnit === 'ALL' ? reorderBank : reorderBank.filter(r => r.u === selectedUnit);
+
+  const wPool = shuffle(fWords);
+  for (let i = 0; i < 6; i++) {
+    const target = wPool[i % wPool.length];
+    const isEnToZh = Math.random() > 0.5;
+    const distractors = shuffle(words.filter(w => w.en !== target.en)).slice(0, 3);
+    const opts = shuffle([target, ...distractors]).map(w => isEnToZh ? w.zh : w.en);
+    pool.push({
+      u: target.u,
+      type: isEnToZh ? "單字英選中" : "單字中選英",
+      q: isEnToZh ? `「 ${target.en} 」的中文意思是？` : `「 ${target.zh} 」的英文是？`,
+      a: isEnToZh ? target.zh : target.en,
+      opts,
+      exp: `${target.en} = ${target.zh}`
+    });
+  }
+  for (let i = 6; i < 9; i++) {
+    const target = wPool[i % wPool.length];
+    const distractors = shuffle(words.filter(w => w.en !== target.en)).slice(0, 3);
+    const opts = shuffle([target, ...distractors]).map(w => w.zh);
+    pool.push({
+      u: target.u,
+      type: "聽力單字",
+      q: "請點擊按鈕聆聽發音，選出正確的中文意思：",
+      audio: target.en,
+      a: target.zh,
+      opts,
+      exp: `發音單字為 ${target.en}（${target.zh}）`
+    });
+  }
+  for (let i = 9; i < 12; i++) {
+    const target = wPool[i % wPool.length];
+    const hint = target.en[0] + " _ ".repeat(Math.max(1, target.en.length - 2)).trim() + (target.en.length > 1 ? " " + target.en.slice(-1) : "");
+    pool.push({
+      u: target.u,
+      type: "單字拼寫",
+      q: `請拼出「 ${target.zh} 」的英文：\n提示：${hint}`,
+      input: true,
+      a: target.en,
+      exp: `正確拼法為：${target.en}`
+    });
+  }
+  shuffle(fPhonics).slice(0, 2).forEach(p => {
+    pool.push({ u: p.u, type: "Phonics 拼讀", q: p.q, visual: p.visual || '', a: p.a, opts: shuffle(p.opts), exp: p.exp });
+  });
+  shuffle(fGrammar).slice(0, 4).forEach(g => {
+    pool.push({ u: g.u, type: "句型文法", q: g.q, a: g.a, opts: shuffle(g.opts), exp: g.exp });
+  });
+  shuffle(fReading).slice(0, 3).forEach(r => {
+    pool.push({ u: r.u, type: "課文閱讀理解", q: r.q, visual: r.visual || '', a: r.a, opts: shuffle(r.opts), exp: r.exp });
+  });
+  shuffle(fReorder).slice(0, 3).forEach(r => {
+    pool.push({
+      u: r.u,
+      type: "句子重組",
+      q: `請依序點擊單字組成句子：\n「 ${r.zh} 」`,
+      reorder: true,
+      parts: shuffle(r.parts),
+      a: r.ans,
+      exp: `正確句子：${r.ans}`
+    });
+  });
+  return shuffle(pool).slice(0, count);
+}
+
+function generateQuiz() {
+  quiz = [];
+  const userWrongs = getFilteredWrongs(studentName);
+  if (isReviewMode && userWrongs.length > 0) {
+    const pickedWrongs = shuffle(userWrongs).slice(0, 20).map(item => {
+      const clone = JSON.parse(JSON.stringify(item));
+      if (clone.opts) clone.opts = shuffle(clone.opts);
+      if (clone.parts) clone.parts = shuffle(clone.parts);
+      clone.isOldWrong = true;
+      return clone;
+    });
+    quiz.push(...pickedWrongs);
+  }
+  const needed = 20 - quiz.length;
+  if (needed > 0) {
+    const existingKeys = new Set(quiz.map(q => q.q + '|' + q.a));
+    const fresh = buildRandomPool(26).filter(q => !existingKeys.has(q.q + '|' + q.a)).slice(0, needed);
+    quiz.push(...fresh);
+  }
+  quiz = shuffle(quiz);
+  idx = 0; score = 0; history = [];
+  render();
+}
+
+function render() {
+  const app = document.getElementById('app');
+  if (idx >= quiz.length) {
+    const finalScore = score * 5;
+    const wrongs = history.filter(h => !h.ok).map(h => `[${h.u}] ${h.a}`);
+    const typeStats = {};
+    history.forEach(h => {
+      if (!typeStats[h.type]) typeStats[h.type] = { ok: 0, total: 0 };
+      typeStats[h.type].total++;
+      if (h.ok) typeStats[h.type].ok++;
+    });
+    saveRecord({
+      name: studentName,
+      unit: UNIT_NAMES[selectedUnit],
+      score: finalScore,
+      correct: score,
+      time: new Date().toLocaleString('zh-TW', {month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'}),
+      wrongs,
+      typeStats
+    });
+    const remWrongs = getFilteredWrongs(studentName).length;
+    let listHtml = history.map((h, i) => `
+      <div class="summary-item">
+        <div><strong>第 ${i+1} 題 [${h.u}・${h.type}]</strong> ${h.ok ? '🌟' : '💫'}</div>
+        <div>題目：${h.q.replace(/\n/g, ' ')}</div>
+        <div>你的答案：${h.user} ${!h.ok ? `｜ <span style="color:#6ee7b7;font-weight:bold;">正確：${h.a}</span>` : ''}</div>
+      </div>
+    `).join('');
+    app.innerHTML = `
+      <button class="nav-admin" onclick="showAdmin()">🔭 教師後台</button>
+      <h2>🎉 ${studentName} 任務完成！</h2>
+      <p style="text-align:center;color:#7dd3fc;margin-bottom:4px;">測驗範圍：${UNIT_NAMES[selectedUnit]}</p>
+      <p style="text-align:center;font-size:1.4em;color:#fde68a;margin-top:4px;margin-bottom:6px;">總分：<strong>${finalScore}</strong> 分（答對 ${score} / 20 題）</p>
+      <div id="syncStatus" class="sync-bar">${getGasUrl() ? '☁️ 準備同步...' : ''}</div>
+      ${remWrongs > 0 ? `<button class="btn-review" onclick="isReviewMode=true;generateQuiz()">🌠 複習【${UNIT_NAMES[selectedUnit]}】錯題（剩餘 ${remWrongs} 題）</button>` : `<p style="text-align:center;color:#6ee7b7;">✨ 太厲害了！本單元目前沒有累積錯題！</p>`}
+      <button class="btn-main" onclick="isReviewMode=false;generateQuiz()">🚀 再練一次（全新隨機 20 題）</button>
+      <button onclick="showHome()" style="width:100%;text-align:center;margin-top:10px;">🪐 切換單元或學生</button>
+      <div style="margin-top:20px;">${listHtml}</div>
+    `;
+    return;
+  }
+
+  const item = quiz[idx];
+  selectedWords = [];
+  let bodyHtml = item.visual || '';
+
+  if (item.audio) {
+    bodyHtml += `<button class="btn-audio" onclick="speak('${item.audio}')">🔊 播放單字發音</button>`;
+  }
+  if (item.input) {
+    bodyHtml += `
+      <input type="text" id="ansInput" placeholder="請輸入英文單字..." autocomplete="off" onkeypress="if(event.key==='Enter') checkInput()">
+      <button class="btn-main" id="submitBtn" onclick="checkInput()">✨ 送出答案</button>
+    `;
+  } else if (item.reorder) {
+    bodyHtml += `
+      <div id="ansBox" style="min-height:44px;padding:12px;border:1.5px dashed var(--pri);border-radius:16px;margin-bottom:14px;font-size:1.15em;font-weight:bold;color:#fde68a;background:rgba(15,23,42,0.6);"></div>
+      <div id="wordBank" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        ${item.parts.map(p => `<button type="button" style="width:auto;border-radius:14px;" onclick="pickWord(this, '${p.replace(/'/g, "\\'")}')">${p}</button>`).join('')}
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button type="button" style="width:32%;text-align:center;border-radius:16px;" onclick="render()">🔄 重選</button>
+        <button class="btn-main" style="width:68%;margin-top:0;" id="submitBtn" onclick="checkReorder()">✨ 送出句子</button>
+      </div>
+    `;
+  } else {
+    bodyHtml += `<div class="opts">${item.opts.map(o => `<button onclick="checkOpt(this, '${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}</div>`;
+  }
+
+  app.innerHTML = `
+    <div style="font-size:0.85em;color:#94a3b8;">🪐 挑戰者：${studentName} ｜ 範圍：${UNIT_NAMES[selectedUnit]}</div>
+    <div class="top-bar">
+      <div>
+        <span class="badge badge-unit">${item.u}</span>
+        <span class="badge">${item.type}</span>
+        ${item.isOldWrong ? `<span class="badge" style="background:linear-gradient(135deg,#f59e0b,#ec4899);margin-left:4px;">🔥 錯題複習</span>` : ''}
+      </div>
+      <span>第 ${idx + 1} / 20 題（得分：${score * 5}）</span>
+    </div>
+    <div class="q-text">${item.q}</div>
+    ${bodyHtml}
+    <div class="feedback" id="fb"></div>
+    <button class="btn-main" id="nextBtn" style="display:none;" onclick="idx++;render()">下一題 ➡️</button>
+  `;
+  if (item.audio) setTimeout(() => speak(item.audio), 200);
+  if (item.input) document.getElementById('ansInput').focus();
+}
+
+function showResult(ok, userAns) {
+  const item = quiz[idx];
+  if (ok) score++;
+  updateWrongBank(studentName, item, ok);
+  history.push({ u: item.u, type: item.type, q: item.q, a: item.a, user: userAns, ok });
+  const fb = document.getElementById('fb');
+  fb.style.display = 'block';
+  fb.className = 'feedback ' + (ok ? 'fb-ok' : 'fb-no');
+  fb.innerHTML = `<strong>${ok ? '🌟 太棒了，答對囉！' : '💫 差一點點，已加入錯題庫！'}</strong><br>${item.exp}`;
+  document.getElementById('nextBtn').style.display = 'block';
+  if (item.audio || item.reorder || item.input) speak(item.a);
+}
+
+function checkOpt(btn, val) {
+  const item = quiz[idx];
+  document.querySelectorAll('.opts button').forEach(b => {
+    b.disabled = true;
+    if (b.textContent === item.a) b.classList.add('correct');
+  });
+  const ok = val === item.a;
+  if (!ok) btn.classList.add('wrong');
+  showResult(ok, val);
+}
+
+function checkInput() {
+  const inp = document.getElementById('ansInput');
+  if (inp.disabled || !inp.value.trim()) return;
+  inp.disabled = true;
+  document.getElementById('submitBtn').disabled = true;
+  const val = inp.value.trim();
+  const ok = val.toLowerCase() === quiz[idx].a.toLowerCase();
+  showResult(ok, val);
+}
+
+function pickWord(btn, word) {
+  btn.disabled = true;
+  btn.style.opacity = '0.35';
+  selectedWords.push(word);
+  document.getElementById('ansBox').textContent = selectedWords.join(' ');
+}
+
+function checkReorder() {
+  if (!selectedWords.length) return;
+  document.getElementById('submitBtn').disabled = true;
+  document.querySelectorAll('#wordBank button').forEach(b => b.disabled = true);
+  const val = selectedWords.join(' ');
+  const ok = val === quiz[idx].a;
+  showResult(ok, val);
+}
+
+function saveGasUrl() {
+  const val = document.getElementById('gasInput').value.trim();
+  localStorage.setItem(GAS_KEY, val);
+  alert(val ? '✅ 已儲存雲端同步網址！' : '已清除雲端同步網址。');
+  renderAdminDashboard();
+}
+
+function copyGasCode() {
+  const code = `function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("成績紀錄") || ss.insertSheet("成績紀錄");
+  if (sheet.getLastRow() === 0) sheet.appendRow(["時間", "學生姓名", "測驗單元", "分數", "答對題數", "錯題項目", "題型分析"]);
+  var data = JSON.parse(e.postData.contents);
+  var r = data.record;
+  sheet.appendRow([r.time, r.name, r.unit || "總單元", r.score, r.correct, (r.wrongs || []).join(" | "), JSON.stringify(r.typeStats || {})]);
+  var wSheet = ss.getSheetByName("錯題庫") || ss.insertSheet("錯題庫");
+  wSheet.getRange(1, 1).setValue(JSON.stringify(updateWrongs(wSheet, r.name, data.wrongBank)));
+  return ContentService.createTextOutput(JSON.stringify({status:"ok"})).setMimeType(ContentService.MimeType.JSON);
+}
+function updateWrongs(sheet, name, list) {
+  var raw = sheet.getRange(1, 1).getValue();
+  var db = raw ? JSON.parse(raw) : {};
+  db[name] = list;
+  return db;
+}
+function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("成績紀錄");
+  var records = [];
+  if (sheet && sheet.getLastRow() > 1) {
+    var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues();
+    records = rows.reverse().map(function(r){ return {time:String(r[0]), name:String(r[1]), unit:String(r[2]), score:Number(r[3]), correct:Number(r[4]), wrongs:r[5]?String(r[5]).split(" | "):[], typeStats:r[6]?JSON.parse(r[6]):{}}; });
+  }
+  var wSheet = ss.getSheetByName("錯題庫");
+  var wrongBanks = (wSheet && wSheet.getRange(1,1).getValue()) ? JSON.parse(wSheet.getRange(1,1).getValue()) : {};
+  return ContentService.createTextOutput(JSON.stringify({records:records, wrongBanks:wrongBanks})).setMimeType(ContentService.MimeType.JSON);
+}`;
+  navigator.clipboard.writeText(code);
+  alert('📋 已複製 Google Apps Script 程式碼！');
+}
+
+function showAdmin() {
+  const pwd = prompt('請輸入教師後台密碼：');
+  if (pwd !== 'teacher') { if (pwd !== null) alert('密碼錯誤！'); return; }
+  selectedStuFilter = 'ALL';
+  renderAdminDashboard();
+}
+
+function changeStuFilter(val) {
+  selectedStuFilter = val;
+  renderAdminDashboard();
+}
+
+function renderAdminDashboard() {
+  const allRecs = getRecords();
+  const stuNames = [...new Set(allRecs.map(r => r.name))];
+  const recs = selectedStuFilter === 'ALL' ? allRecs : allRecs.filter(r => r.name === selectedStuFilter);
+
+  const total = recs.length;
+  const avg = total ? Math.round(recs.reduce((s, r) => s + r.score, 0) / total) : 0;
+  const max = total ? Math.max(...recs.map(r => r.score)) : 0;
+
+  const wrongMap = {};
+  const typeAgg = {};
+  recs.forEach(r => {
+    (r.wrongs || []).forEach(w => wrongMap[w] = (wrongMap[w] || 0) + 1);
+    if (r.typeStats) {
+      Object.entries(r.typeStats).forEach(([t, st]) => {
+        if (!typeAgg[t]) typeAgg[t] = { ok: 0, total: 0 };
+        typeAgg[t].ok += st.ok;
+        typeAgg[t].total += st.total;
+      });
+    }
+  });
+  const topWrongs = Object.entries(wrongMap).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const typeHtml = Object.entries(typeAgg).map(([t, st]) => {
+    const rate = st.total ? Math.round((st.ok / st.total) * 100) : 0;
+    const color = rate >= 80 ? '#6ee7b7' : (rate >= 60 ? '#fde68a' : '#fda4af');
+    return `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed rgba(148,163,184,0.15);">
+      <span>${t}</span>
+      <span style="color:${color};font-weight:bold;">${rate}% (${st.ok}/${st.total})</span>
+    </div>`;
+  }).join('');
+
+  let studentSummaryHtml = '';
+  if (selectedStuFilter === 'ALL' && stuNames.length > 0) {
+    const stuRows = stuNames.map(name => {
+      const sRecs = allRecs.filter(r => r.name === name);
+      const sAvg = Math.round(sRecs.reduce((s, r) => s + r.score, 0) / sRecs.length);
+      const sMax = Math.max(...sRecs.map(r => r.score));
+      const remW = (getWrongBank()[name] || []).length;
+      return `<tr>
+        <td><a href="javascript:void(0)" onclick="changeStuFilter('${name.replace(/'/g, "\\'")}')" style="color:#7dd3fc;font-weight:bold;text-decoration:underline;">${name}</a></td>
+        <td>${sRecs.length} 次</td>
+        <td>${sAvg} 分</td>
+        <td style="color:#6ee7b7;font-weight:bold;">${sMax} 分</td>
+        <td>${remW} 題</td>
+      </tr>`;
+    }).join('');
+    studentSummaryHtml = `
+      <div style="background:rgba(30,41,59,0.65);padding:14px;border-radius:16px;border:1px solid rgba(167,139,250,0.3);margin-bottom:14px;">
+        <strong style="color:#c4b5fd;">👥 全班學生學習總覽（點擊姓名可查看該生歷次分析）：</strong>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>學生</th><th>測驗次數</th><th>平均分</th><th>最高分</th><th>待複習錯題</th></tr></thead>
+            <tbody>${stuRows}</tbody>
+          </table>
+        </div>
+      </div>`;
+  } else if (selectedStuFilter !== 'ALL' && recs.length > 0) {
+    const trend = [...recs].reverse().map((r, i) => `第${i+1}次[${r.unit||'總單元'}]: <strong>${r.score}分</strong>`).join(' ➔ ');
+    studentSummaryHtml = `
+      <div style="background:rgba(56,189,248,0.12);padding:14px;border-radius:16px;border:1px solid rgba(56,189,248,0.4);margin-bottom:14px;">
+        <strong style="color:#7dd3fc;">📈 ${selectedStuFilter} 歷次成績進步軌跡：</strong>
+        <div style="margin-top:8px;font-size:0.95em;line-height:1.6;">${trend}</div>
+      </div>`;
+  }
+
+  const rows = recs.map(r => `
+    <tr>
+      <td>${r.time}</td>
+      <td><strong>${r.name}</strong></td>
+      <td><span class="badge badge-unit" style="font-size:0.78em;">${r.unit || '總單元'}</span></td>
+      <td style="color:${r.score>=80?'#6ee7b7':'#fda4af'};font-weight:bold;">${r.score} 分</td>
+      <td>${(r.wrongs && r.wrongs.length) ? r.wrongs.map(w => `<span class="tag-err">${w}</span>`).join('') : '🌟 全對'}</td>
+    </tr>
+  `).join('');
+
+  document.getElementById('app').innerHTML = `
+    <button class="nav-admin" onclick="showHome()">🏠 返回測驗</button>
+    <h2>🔭 Super fun3~4review 後台</h2>
+    <div style="background:rgba(30,41,59,0.65);padding:14px;border-radius:16px;border:1px solid rgba(56,189,248,0.35);margin-bottom:14px;">
+      <strong style="color:#7dd3fc;">☁️ Google Sheets 雲端同步設定：</strong>
+      <input type="text" id="gasInput" placeholder="https://script.google.com/macros/s/.../exec" value="${getGasUrl()}" style="margin-top:8px;margin-bottom:8px;padding:10px;font-size:0.9em;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button onclick="saveGasUrl()" style="flex:1;text-align:center;padding:8px;font-size:0.9em;background:rgba(16,185,129,0.2);border-color:#34d399;color:#6ee7b7;">💾 儲存網址</button>
+        <button onclick="pullCloudData()" style="flex:1;text-align:center;padding:8px;font-size:0.9em;background:rgba(56,189,248,0.2);border-color:#38bdf8;color:#7dd3fc;">🔄 雲端拉取全班資料</button>
+        <button onclick="copyGasCode()" style="flex:1;text-align:center;padding:8px;font-size:0.9em;">📋 複製 GAS 程式碼</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:14px;">
+      <label style="font-weight:bold;color:#fde68a;display:block;margin-bottom:6px;">🔍 篩選檢視對象：</label>
+      <select onchange="changeStuFilter(this.value)">
+        <option value="ALL" ${selectedStuFilter==='ALL'?'selected':''}>🌐 全部學生（全班總覽）</option>
+        ${stuNames.map(n => `<option value="${n}" ${selectedStuFilter===n?'selected':''}>👤 ${n}（個人歷次分析）</option>`).join('')}
+      </select>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-box"><div style="color:#94a3b8;font-size:0.9em;">測驗次數</div><div class="stat-num">${total}</div></div>
+      <div class="stat-box"><div style="color:#94a3b8;font-size:0.9em;">平均分數</div><div class="stat-num">${avg}</div></div>
+      <div class="stat-box"><div style="color:#94a3b8;font-size:0.9em;">最高分數</div><div class="stat-num">${max}</div></div>
+    </div>
+
+    ${studentSummaryHtml}
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+      <div style="background:rgba(30,41,59,0.65);padding:12px;border-radius:14px;border:1px solid rgba(167,139,250,0.3);">
+        <strong style="color:#fde68a;">📊 各題型答對率分析：</strong>
+        <div style="margin-top:8px;font-size:0.88em;">${typeHtml || '尚無題型數據'}</div>
+      </div>
+      <div style="background:rgba(30,41,59,0.65);padding:12px;border-radius:14px;border:1px solid rgba(167,139,250,0.3);">
+        <strong style="color:#fda4af;">🔥 高頻錯題排行：</strong>
+        <div style="margin-top:8px;">${topWrongs.length ? topWrongs.map(([k, v]) => `<span class="tag-err">${k} (${v}次)</span>`).join(' ') : '目前尚無錯題'}</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-bottom:10px;">
+      <button onclick="exportCSV()" style="flex:1;text-align:center;background:rgba(56,189,248,0.2);border-color:rgba(56,189,248,0.5);color:#7dd3fc;font-weight:bold;">📥 匯出 CSV 成績單</button>
+      <button onclick="clearRecords()" style="flex:1;text-align:center;background:rgba(244,63,94,0.2);border-color:rgba(251,113,133,0.4);color:#fda4af;">🗑️ 清空本機紀錄</button>
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>時間</th><th>學生</th><th>單元</th><th>分數</th><th>該次錯題明細</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="5" style="text-align:center;">尚無作答紀錄</td></tr>'}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function exportCSV() {
+  const recs = getRecords();
+  if (!recs.length) return alert('無資料可匯出');
+  let csv = '\uFEFF時間,學生姓名,測驗單元,分數,答對題數,錯題項目\n';
+  recs.forEach(r => csv += `"${r.time}","${r.name}","${r.unit||'總單元'}",${r.score},${r.correct},"${(r.wrongs||[]).join(' | ')}"\n`);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8;'}));
+  a.download = 'Super fun3~4review_成績紀錄.csv';
+  a.click();
+}
+
+function clearRecords() {
+  if (confirm('確定要清空本機所有學生的作答與錯題紀錄嗎？')) {
+    localStorage.removeItem(DB_KEY);
+    localStorage.removeItem(WRONG_KEY);
+    renderAdminDashboard();
+  }
+}
+
+showHome();
+</script>
+</body>
+</html>
