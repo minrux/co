@@ -13,7 +13,7 @@
   .nav-admin { position: absolute; top: 16px; right: 18px; background: #eff6ff; border: 1.5px solid #bfdbfe; color: #1d4ed8; padding: 5px 12px; border-radius: 16px; font-size: 0.84em; font-weight: bold; cursor: pointer; }
   .nav-admin:hover { background: var(--pri); color: #fff; }
   .sync-bar { font-size: 0.82em; text-align: center; color: #059669; margin-bottom: 12px; font-weight: 500; }
-  .id-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 440px; margin: 0 auto 12px; }
+  .id-row { max-width: 440px; margin: 0 auto 12px; }
   select, input[type="text"] { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 1em; border: 1.5px solid #cbd5e1; border-radius: 12px; outline: none; background: #f8fafc; color: var(--txt); font-family: inherit; }
   select:focus, input[type="text"]:focus { border-color: var(--pri); background: #fff; }
   .review-banner { display: flex; justify-content: space-between; align-items: center; background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
@@ -55,7 +55,6 @@
   .flashcard { background: linear-gradient(135deg, #eff6ff, #f0fdf4); border: 2px solid #93c5fd; border-radius: 18px; padding: 28px 16px; text-align: center; cursor: pointer; margin: 14px 0; min-height: 130px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
   .summary-item { border-bottom: 1px dashed var(--border); padding: 10px 0; font-size: 0.92em; }
 
-  /* 教師後台專用優化樣式 */
   .admin-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: #f8fafc; padding: 12px 16px; border-radius: 16px; border: 1.5px solid var(--border); margin: 14px 0; }
   .admin-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
   .admin-tab { padding: 8px 16px; border-radius: 12px; font-weight: bold; font-size: 0.95em; background: #fff; border: 1.5px solid var(--border); cursor: pointer; }
@@ -220,11 +219,11 @@ const DB_KEY = 'superfun34_records';
 const WRONG_KEY = 'superfun34_wrong_bank';
 const GAS_KEY = 'superfun34_gas_url';
 let quiz = [], idx = 0, score = 0, history = [], selectedWords = [], pickedLetters = [];
-let selClass = '501', selSeat = '01', vocabUnit = 'ALL', allUnit = 'ALL', selectedUnit = 'ALL', quizMode = 'ALL', isReviewMode = false;
+let studentId = '', vocabUnit = 'ALL', allUnit = 'ALL', selectedUnit = 'ALL', quizMode = 'ALL', isReviewMode = false;
 let adminTab = 'CLASS', adminClassFilter = 'ALL', selectedStuFilter = '', showGasBox = false;
 let cardList = [], cardIdx = 0, cardFlipped = false;
 
-function getStudentId() { return selClass + selSeat; }
+function getStudentId() { return studentId.trim(); }
 function getGasUrl() { return localStorage.getItem(GAS_KEY) || DEFAULT_GAS_URL; }
 function getRecords() { return JSON.parse(localStorage.getItem(DB_KEY) || '[]'); }
 function saveRecord(rec) {
@@ -290,12 +289,21 @@ async function pullCloudData(silent = false) {
   }
 }
 
+function updateReviewBanner() {
+  const val = document.getElementById('stuInput').value.trim();
+  studentId = val;
+  const cnt = val ? (getWrongBank()[val] || []).length : 0;
+  document.getElementById('reviewBox').innerHTML = cnt > 0 ? `
+    <div class="review-banner">
+      <span style="font-weight:bold;color:#92400e;">🎯 ${val} 目前累積 <strong>${cnt}</strong> 題錯題待消滅</span>
+      <button class="btn-review" onclick="startWrongReview()">🔁 立即複習錯題</button>
+    </div>` : '';
+}
+
 function showHome() {
   document.body.classList.remove('admin-wide');
   const stuId = getStudentId();
-  const totalWrongs = (getWrongBank()[stuId] || []).length;
-  const classOpts = Array.from({length: 19}, (_, i) => String(501 + i)).map(c => `<option value="${c}" ${selClass===c?'selected':''}>${c} 班</option>`).join('');
-  const seatOpts = Array.from({length: 30}, (_, i) => String(i + 1).padStart(2, '0')).map(s => `<option value="${s}" ${selSeat===s?'selected':''}>${s} 號</option>`).join('');
+  const totalWrongs = stuId ? (getWrongBank()[stuId] || []).length : 0;
 
   document.getElementById('app').innerHTML = `
     <button class="nav-admin" onclick="showAdmin()">📊 教師後台</button>
@@ -303,15 +311,14 @@ function showHome() {
     <div class="sync-bar">☁️ 雲端成績同步已連線 ｜ 聽力・看圖・句型結構・句型填空</div>
 
     <div class="id-row">
-      <select onchange="selClass=this.value;showHome()">${classOpts}</select>
-      <select onchange="selSeat=this.value;showHome()">${seatOpts}</select>
+      <input type="text" id="stuInput" placeholder="請輸入班級座號（例如：50101）" value="${studentId}" oninput="updateReviewBanner()">
     </div>
 
-    ${totalWrongs > 0 ? `
+    <div id="reviewBox">${totalWrongs > 0 ? `
       <div class="review-banner">
         <span style="font-weight:bold;color:#92400e;">🎯 ${stuId} 目前累積 <strong>${totalWrongs}</strong> 題錯題待消滅</span>
         <button class="btn-review" onclick="startWrongReview()">🔁 立即複習錯題</button>
-      </div>` : ''}
+      </div>` : ''}</div>
 
     <div class="single-col">
       <div class="zone-box">
@@ -378,18 +385,29 @@ function renderFlashcard() {
   speak(w.en, 0.9);
 }
 
+function checkIdAndGo(fn) {
+  const inp = document.getElementById('stuInput');
+  if (inp) studentId = inp.value.trim();
+  if (!studentId) { alert('請先輸入班級座號喔！'); return; }
+  fn();
+}
+
 function startWrongReview() {
-  quizMode = 'REVIEW';
-  selectedUnit = 'ALL';
-  isReviewMode = true;
-  generateQuiz();
+  checkIdAndGo(() => {
+    quizMode = 'REVIEW';
+    selectedUnit = 'ALL';
+    isReviewMode = true;
+    generateQuiz();
+  });
 }
 
 function startQuiz(mode, review) {
-  quizMode = mode;
-  selectedUnit = mode === 'VOCAB' ? vocabUnit : allUnit;
-  isReviewMode = review;
-  generateQuiz();
+  checkIdAndGo(() => {
+    quizMode = mode;
+    selectedUnit = mode === 'VOCAB' ? vocabUnit : allUnit;
+    isReviewMode = review;
+    generateQuiz();
+  });
 }
 
 function buildLetterPool(word) {
