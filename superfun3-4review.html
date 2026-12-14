@@ -66,7 +66,7 @@
   .kpi-num { font-size: 1.75em; font-weight: 800; margin-top: 4px; }
   .admin-3col { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 14px; margin-bottom: 16px; }
   .panel-box { background: #fff; border: 1.5px solid var(--border); border-radius: 16px; padding: 16px; }
-  .panel-title { font-weight: bold; font-size: 1.02em; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .panel-title { font-weight: bold; font-size: 1.02em; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
   .prog-row { margin-bottom: 10px; }
   .prog-label { display: flex; justify-content: space-between; font-size: 0.88em; font-weight: 600; margin-bottom: 4px; }
   .prog-track { height: 10px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
@@ -221,7 +221,7 @@ const WRONG_KEY = 'superfun34_wrong_bank';
 const GAS_KEY = 'superfun34_gas_url';
 let quiz = [], idx = 0, score = 0, history = [], selectedWords = [], pickedLetters = [];
 let studentId = '', vocabUnit = 'ALL', allUnit = 'ALL', selectedUnit = 'ALL', quizMode = 'ALL', isReviewMode = false;
-let adminTab = 'CLASS', adminClassFilter = 'ALL', adminDateFilter = 'ALL', selectedStuFilter = '', showGasBox = false;
+let adminTab = 'CLASS', adminClassFilter = 'ALL', adminDateFilter = 'ALL', adminSortBy = 'ID_ASC', selectedStuFilter = '', showGasBox = false;
 let cardList = [], cardIdx = 0, cardFlipped = false;
 
 function getStudentId() { return studentId.trim(); }
@@ -301,7 +301,7 @@ async function pullCloudData(silent = false) {
     renderAdminDashboard();
   } catch (e) {
     if (!silent) alert('讀取雲端資料失敗，請確認 GAS 網址與權限設定。');
-    if (btn) btn.textContent = '🔄 同步雲端最新資料';
+    if (btn) btn.textContent = '🔄 同步雲端';
   }
 }
 
@@ -781,6 +781,7 @@ function showAdmin() {
   adminTab = 'CLASS';
   adminClassFilter = 'ALL';
   adminDateFilter = 'ALL';
+  adminSortBy = 'ID_ASC';
   renderAdminDashboard();
   pullCloudData(true);
 }
@@ -795,6 +796,13 @@ function scorePill(sc) {
   const bg = sc >= 80 ? '#dcfce7' : (sc >= 60 ? '#fef3c7' : '#fee2e2');
   const fg = sc >= 80 ? '#166534' : (sc >= 60 ? '#92400e' : '#b91c1c');
   return `<span class="score-pill" style="background:${bg};color:${fg};">${sc} 分</span>`;
+}
+
+function parseTimeSortValue(t) {
+  if (!t) return 0;
+  const nums = String(t).match(/\d+/g);
+  if (!nums) return 0;
+  return Number(nums.map(n => n.padStart(2, '0')).join(''));
 }
 
 function renderAdminDashboard() {
@@ -852,7 +860,6 @@ function renderAdminDashboard() {
     </div>
   `).join('') || '<div style="color:var(--sub);font-size:0.9em;">目前無錯題紀錄</div>';
 
-  // 單日測驗情況橫幅
   let daySummaryHtml = '';
   if (adminDateFilter !== 'ALL') {
     const perfectCount = filteredRecs.filter(r => r.score === 100).length;
@@ -867,9 +874,18 @@ function renderAdminDashboard() {
       </div>`;
   }
 
+  const sortSelectHtml = `
+    <select onchange="adminSortBy=this.value;renderAdminDashboard()" style="width:auto;margin-bottom:0;padding:6px 10px;font-size:0.85em;font-weight:bold;background:#eff6ff;border-color:#bfdbfe;color:#1e40af;">
+      <option value="DATE_DESC" ${adminSortBy==='DATE_DESC'?'selected':''}>🕒 按日期排列（最新在前）</option>
+      <option value="DATE_ASC" ${adminSortBy==='DATE_ASC'?'selected':''}>🕒 按日期排列（最舊在前）</option>
+      <option value="ID_ASC" ${adminSortBy==='ID_ASC'?'selected':''}>🔢 按班級座號排列</option>
+      <option value="SCORE_DESC" ${adminSortBy==='SCORE_DESC'?'selected':''}>🏆 按分數排列（高到低）</option>
+      <option value="SCORE_ASC" ${adminSortBy==='SCORE_ASC'?'selected':''}>⚠️ 按分數排列（低到高）</option>
+    </select>`;
+
   let mainViewHtml = '';
   if (adminTab === 'CLASS') {
-    const stuSummaryRows = stuNames.map(name => {
+    const stuStatsList = stuNames.map(name => {
       const sRecs = filteredRecs.filter(r => r.name === name);
       const chron = [...sRecs].reverse();
       const first = chron[0].score;
@@ -877,20 +893,33 @@ function renderAdminDashboard() {
       const diff = latest - first;
       const maxSc = Math.max(...sRecs.map(r => r.score));
       const remW = (getWrongBank()[name] || []).length;
-      const trendBadge = chron.length < 2
-        ? `<span style="color:#64748b;">僅測 1 次</span>`
-        : (diff > 0 ? `<span style="color:#059669;font-weight:bold;">📈 +${diff} 分 (${first}→${latest})</span>`
-          : (diff < 0 ? `<span style="color:#dc2626;font-weight:bold;">📉 ${diff} 分 (${first}→${latest})</span>`
-          : `<span style="color:#2563eb;font-weight:bold;">➖ 持平 (${latest}分)</span>`));
       const lastTime = sRecs[0].time || '';
+      const timeVal = parseTimeSortValue(lastTime);
+      return { name, count: sRecs.length, first, latest, diff, maxSc, remW, lastTime, timeVal };
+    });
+
+    stuStatsList.sort((a, b) => {
+      if (adminSortBy === 'DATE_DESC') return b.timeVal - a.timeVal;
+      if (adminSortBy === 'DATE_ASC') return a.timeVal - b.timeVal;
+      if (adminSortBy === 'SCORE_DESC') return b.latest - a.latest;
+      if (adminSortBy === 'SCORE_ASC') return a.latest - b.latest;
+      return a.name.localeCompare(b.name, 'zh-Hant', { numeric: true });
+    });
+
+    const stuSummaryRows = stuStatsList.map(st => {
+      const trendBadge = st.count < 2
+        ? `<span style="color:#64748b;">僅測 1 次</span>`
+        : (st.diff > 0 ? `<span style="color:#059669;font-weight:bold;">📈 +${st.diff} 分 (${st.first}→${st.latest})</span>`
+          : (st.diff < 0 ? `<span style="color:#dc2626;font-weight:bold;">📉 ${st.diff} 分 (${st.first}→${st.latest})</span>`
+          : `<span style="color:#2563eb;font-weight:bold;">➖ 持平 (${st.latest}分)</span>`));
       return `<tr>
-        <td><button class="stu-pill" onclick="inspectStudent('${name}')">👤 ${name}</button></td>
-        <td>${sRecs.length} 次</td>
-        <td>${scorePill(latest)} <span style="font-size:0.8em;color:var(--sub);">(${lastTime})</span></td>
-        <td><strong>${maxSc}</strong> 分</td>
+        <td><button class="stu-pill" onclick="inspectStudent('${st.name}')">👤 ${st.name}</button></td>
+        <td>${st.count} 次</td>
+        <td>${scorePill(st.latest)} <span style="font-size:0.82em;color:var(--sub);">(${st.lastTime})</span></td>
+        <td><strong>${st.maxSc}</strong> 分</td>
         <td>${trendBadge}</td>
-        <td>${remW > 0 ? `<span class="tag-err">${remW} 題</span>` : '✅ 0 題'}</td>
-        <td><button onclick="inspectStudent('${name}')" style="padding:5px 10px;font-size:0.85em;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;">查看曲線 ➡️</button></td>
+        <td>${st.remW > 0 ? `<span class="tag-err">${st.remW} 題</span>` : '✅ 0 題'}</td>
+        <td><button onclick="inspectStudent('${st.name}')" style="padding:5px 10px;font-size:0.85em;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;">查看曲線 ➡️</button></td>
       </tr>`;
     }).join('');
 
@@ -916,12 +945,12 @@ function renderAdminDashboard() {
 
       <div class="panel-box">
         <div class="panel-title" style="color:#1e40af;">
-          <span>👥 學生個人成績與進步總表（${adminDateFilter==='ALL'?'全部日期':adminDateFilter}）</span>
-          <span style="font-size:0.85em;color:var(--sub);">共 ${stuNames.length} 位學生</span>
+          <span>👥 學生個人成績與進步總表（${adminDateFilter==='ALL'?'全部日期':adminDateFilter}｜共 ${stuNames.length} 位）</span>
+          <div>${sortSelectHtml}</div>
         </div>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>班級座號</th><th>測驗次數</th><th>最新成績</th><th>最高分</th><th>進步幅度（首測→最新）</th><th>待複習錯題</th><th>操作</th></tr></thead>
+            <thead><tr><th>班級座號</th><th>測驗次數</th><th>最新成績與時間</th><th>最高分</th><th>進步幅度（首測→最新）</th><th>待複習錯題</th><th>操作</th></tr></thead>
             <tbody>${stuSummaryRows || '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--sub);">該篩選條件下尚無作答紀錄</td></tr>'}</tbody>
           </table>
         </div>
@@ -950,15 +979,23 @@ function renderAdminDashboard() {
       </div>`;
     }).join('');
 
-    const stuDetailRows = sRecs.map((r, i) => `
-      <tr>
-        <td>第 ${sRecs.length - i} 次</td>
+    const sortedStuRecs = [...sRecs].sort((a, b) => {
+      if (adminSortBy === 'DATE_ASC') return parseTimeSortValue(a.time) - parseTimeSortValue(b.time);
+      if (adminSortBy === 'SCORE_DESC') return b.score - a.score;
+      if (adminSortBy === 'SCORE_ASC') return a.score - b.score;
+      return parseTimeSortValue(b.time) - parseTimeSortValue(a.time);
+    });
+
+    const stuDetailRows = sortedStuRecs.map(r => {
+      const origIdx = chron.indexOf(r) + 1;
+      return `<tr>
+        <td>第 ${origIdx} 次</td>
         <td>${r.time}</td>
         <td><span class="badge badge-unit">${r.unit}</span></td>
         <td>${scorePill(r.score)}</td>
         <td>${(r.wrongs && r.wrongs.length) ? r.wrongs.map(w => `<span class="tag-err">${w}</span>`).join('') : '🌟 全對'}</td>
-      </tr>
-    `).join('');
+      </tr>`;
+    }).join('');
 
     mainViewHtml = `
       <div class="panel-box" style="margin-bottom:14px;background:#eff6ff;border-color:#bfdbfe;">
@@ -986,7 +1023,10 @@ function renderAdminDashboard() {
       </div>
 
       <div class="panel-box">
-        <div class="panel-title" style="color:#1e40af;">📋 ${selectedStuFilter} 歷次作答明細（${adminDateFilter==='ALL'?'全部日期':adminDateFilter}）</div>
+        <div class="panel-title" style="color:#1e40af;">
+          <span>📋 ${selectedStuFilter} 歷次作答明細（${adminDateFilter==='ALL'?'全部日期':adminDateFilter}）</span>
+          <div>${sortSelectHtml}</div>
+        </div>
         <div style="overflow-x:auto;">
           <table>
             <thead><tr><th>次別</th><th>作答時間</th><th>測驗項目</th><th>分數</th><th>該次錯題</th></tr></thead>
@@ -997,7 +1037,15 @@ function renderAdminDashboard() {
   }
 
   if (adminTab === 'LOGS') {
-    const logRows = filteredRecs.map(r => `
+    const sortedLogs = [...filteredRecs].sort((a, b) => {
+      if (adminSortBy === 'DATE_ASC') return parseTimeSortValue(a.time) - parseTimeSortValue(b.time);
+      if (adminSortBy === 'ID_ASC') return String(a.name).localeCompare(String(b.name), 'zh-Hant', { numeric: true });
+      if (adminSortBy === 'SCORE_DESC') return b.score - a.score;
+      if (adminSortBy === 'SCORE_ASC') return a.score - b.score;
+      return parseTimeSortValue(b.time) - parseTimeSortValue(a.time);
+    });
+
+    const logRows = sortedLogs.map(r => `
       <tr>
         <td>${r.time}</td>
         <td><button class="stu-pill" onclick="inspectStudent('${r.name}')">${r.name}</button></td>
@@ -1008,7 +1056,10 @@ function renderAdminDashboard() {
     `).join('');
     mainViewHtml = `
       <div class="panel-box">
-        <div class="panel-title" style="color:#1e40af;">📜 作答流水紀錄（${adminDateFilter==='ALL'?'全部日期':adminDateFilter}，最新在最上方）</div>
+        <div class="panel-title" style="color:#1e40af;">
+          <span>📜 作答流水紀錄（${adminDateFilter==='ALL'?'全部日期':adminDateFilter}）</span>
+          <div>${sortSelectHtml}</div>
+        </div>
         <div style="overflow-x:auto;">
           <table>
             <thead><tr><th>時間</th><th>班級座號</th><th>測驗項目</th><th>分數</th><th>錯題明細</th></tr></thead>
